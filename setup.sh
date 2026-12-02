@@ -3,6 +3,29 @@ set -euo pipefail
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
+# Retries start at the last byte written in this invocation's private workspace.
+download_https() {
+    local name=$1 url=$2 target=$3 limit=$4 rc attempt
+    for attempt in 1 2 3; do
+        if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 30 --speed-limit 1 --speed-time 30 --retry 2 \
+            --continue-at - --max-filesize "$limit" --output "$target" "$url"; then
+            return
+        else
+            rc=$?
+        fi
+        case "$rc" in
+            18|28|55|56) [[ -s $target ]] || break ;;
+            33) [[ -s $target ]] || break; rm -f -- "$target" ;;
+            *) break ;;
+        esac
+    done
+    if [[ $rc == 28 ]]; then
+        fail "Download timed out for $name. Rerun the command to try again."
+    fi
+    fail "Could not download $name (curl exit $rc)."
+}
+
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 tag= api= registry= discovery= client_id= assets=
 root="$HOME/.local/share/vitral/guided-setup"
@@ -76,9 +99,7 @@ dependency() {
     fi
     printf 'Downloading verified %s\n' "$dep" >&2
     downloaded="$work/$dep.download"
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-        --max-time 180 --max-filesize "$size" --output "$downloaded" "$url" ||
-        fail "Could not download $dep."
+    download_https "$dep" "$url" "$downloaded" "$size"
     actual=$(sha256 "$downloaded")
     [[ ${actual%% *} == "$pin" && $(wc -c < "$downloaded") -eq $size ]] ||
         fail "Verification failed for $dep."

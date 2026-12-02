@@ -61,6 +61,24 @@ $pins = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup-dependencies.ts
     Where-Object { $_ -notmatch '^#' -and $_.Trim() } |
     ConvertFrom-Csv -Delimiter "`t" -Header Platform, Dependency, SHA256, Bytes, URL
 
+
+# Resumable retries use only this invocation's private staging files.
+function Receive-HttpsFile([string]$Name, [string]$Uri, [string]$Target, [long]$Limit) {
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' `
+            --connect-timeout 30 --speed-limit 1 --speed-time 30 --retry 2 `
+            --continue-at - --max-filesize $Limit --output $Target $Uri
+        $status = $LASTEXITCODE
+        if ($status -eq 0) { return }
+        if ($status -notin @(18,28,33,55,56) -or
+            !(Test-Path -LiteralPath $Target -PathType Leaf) -or
+            (Get-Item -LiteralPath $Target).Length -eq 0) { break }
+        if ($status -eq 33) { Remove-Item -LiteralPath $Target }
+    }
+    if ($status -eq 28) { throw "Download timed out for $Name. Rerun the command to try again." }
+    throw "Could not download $Name (curl exit $status)."
+}
+
 function Get-VerifiedDependency([string]$Name, [string]$Platform) {
     $matches = @($pins | Where-Object { $_.Dependency -ceq $Name -and $_.Platform -ceq $Platform })
     if ($matches.Count -ne 1) { throw "Missing verified dependency $Name on $Platform." }
@@ -87,9 +105,8 @@ function Get-VerifiedDependency([string]$Name, [string]$Platform) {
     }
     Write-Host "Downloading verified $Name"
     $download = Join-Path $work "$Name.download"
-    & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' `
-        --max-time 180 --max-filesize $pin.Bytes --output $download $pin.URL
-    if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $download).Length -ne [long]$pin.Bytes -or
+    Receive-HttpsFile $Name $pin.URL $download $pin.Bytes
+    if ((Get-Item -LiteralPath $download).Length -ne [long]$pin.Bytes -or
         (Get-FileHash -Algorithm SHA256 -LiteralPath $download).Hash -ine $pin.SHA256) {
         throw "Verification failed for $Name."
     }
