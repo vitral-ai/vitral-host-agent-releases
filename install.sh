@@ -3,6 +3,29 @@ set -euo pipefail
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
+# Retries start at the last byte written in this invocation's private workspace.
+download_https() {
+    local name=$1 url=$2 target=$3 limit=$4 rc attempt
+    for attempt in 1 2 3; do
+        if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 30 --speed-limit 1 --speed-time 30 --retry 2 \
+            --continue-at - --max-filesize "$limit" --output "$target" "$url"; then
+            return
+        else
+            rc=$?
+        fi
+        case "$rc" in
+            18|28|55|56) [[ -s $target ]] || break ;;
+            33) [[ -s $target ]] || break; rm -f -- "$target" ;;
+            *) break ;;
+        esac
+    done
+    if [[ $rc == 28 ]]; then
+        fail "Download timed out for $name. Rerun the command to try again."
+    fi
+    fail "Could not download $name (curl exit $rc)."
+}
+
 tag=
 assets=
 destination="${HOME}/.local/bin"
@@ -54,10 +77,8 @@ fetch() {
         [[ -f $assets/$file && ! -L $assets/$file ]] || fail "Missing release asset $file."
         head -c "$((limit + 1))" < "$assets/$file" > "$work/$file"
     else
-        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            --max-time 180 --max-filesize "$limit" --output "$work/$file" \
-            "https://github.com/vitral-ai/vitral-host-agent-releases/releases/download/$tag/$file" ||
-            fail "Could not download required release asset $file."
+        download_https "$file" \
+            "https://github.com/vitral-ai/vitral-host-agent-releases/releases/download/$tag/$file" "$work/$file" "$limit"
     fi
     local size
     size=$(wc -c < "$work/$file")

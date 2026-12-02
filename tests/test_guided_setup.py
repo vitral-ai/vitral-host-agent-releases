@@ -39,10 +39,23 @@ class GuidedSetupTests(unittest.TestCase):
         curl.write_text(
             f"#!{sys.executable}\n"
             "from pathlib import Path\n"
-            "import shutil, sys\n"
+            "import os, shutil, sys\n"
             "args = sys.argv[1:]\n"
+            "assert '--max-time' not in args\n"
+            "assert args[args.index('--continue-at') + 1] == '-'\n"
+            "assert all(flag in args for flag in ('--speed-limit', '--speed-time', '--retry'))\n"
             f"source = Path({str(self.root)!r}) / args[-1].rsplit('/', 1)[-1]\n"
-            "shutil.copyfile(source, args[args.index('--output') + 1])\n"
+            "target = Path(args[args.index('--output') + 1])\n"
+            "failure = os.environ.get('VITRAL_TEST_CURL_FAILURE') if source.name == 'cosign' else ''\n"
+            "if failure:\n"
+            "    content = source.read_bytes()\n"
+            "    if not target.exists():\n"
+            "        target.write_bytes(content[:4])\n"
+            "        sys.exit(28)\n"
+            "    assert target.read_bytes() == content[:4]\n"
+            "    if failure == 'timeout': sys.exit(28)\n"
+            "    with target.open('ab') as resumed: resumed.write(content[4:])\n"
+            "else: shutil.copyfile(source, target)\n"
         )
         curl.chmod(0o700)
 
@@ -80,7 +93,7 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
         (self.assets / "SHA256SUMS.sigstore.json").write_text("{}")
         (self.assets / f"vitral-host-{self.platform}").write_bytes(host)
 
-    def setup(self):
+    def setup(self, failure=""):
         (self.root / "setup-dependencies.tsv").write_text("\n".join(self.pins) + "\n")
         return subprocess.run([
             "bash", str(self.root / "setup.sh"), "--tag", TAG,
@@ -91,6 +104,7 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
             **os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}",
             "VITRAL_TUNNEL_HOME": str(self.root / "host-state"),
             "VITRAL_TEST_ARGUMENTS": str(self.root / "arguments"),
+            "VITRAL_TEST_CURL_FAILURE": failure,
         })
 
     def test_rootless_setup_uses_verified_dependency_paths(self):
@@ -103,6 +117,20 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
         self.assertTrue(python.is_file())
         self.assertTrue((source / "csl_sync.py").is_file())
         self.assertTrue((self.root / "host-state" / "tmux" / "bin" / "tmux").is_file())
+
+    def test_stalled_dependency_resumes_from_the_partial_file(self):
+        self.install_fixture()
+        result = self.setup("resume")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "arguments").exists())
+
+    def test_exhausted_stall_reports_a_timeout_before_verification(self):
+        self.install_fixture()
+        result = self.setup("timeout")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Download timed out for cosign", result.stderr)
+        self.assertNotIn("Verification failed", result.stderr)
+        self.assertFalse((self.root / "arguments").exists())
 
     def test_bad_dependency_is_rejected_before_host_setup(self):
         self.install_fixture()

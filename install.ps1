@@ -36,6 +36,24 @@ $work = Join-Path ([IO.Path]::GetTempPath()) "vitral-host-$([guid]::NewGuid())"
 $null = New-Item -ItemType Directory -Path $work
 $installTemp = $null
 $oldTuf = $env:TUF_ROOT
+
+# Resumable retries use only this invocation's private staging files.
+function Receive-HttpsFile([string]$Name, [string]$Uri, [string]$Target, [long]$Limit) {
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' `
+            --connect-timeout 30 --speed-limit 1 --speed-time 30 --retry 2 `
+            --continue-at - --max-filesize $Limit --output $Target $Uri
+        $status = $LASTEXITCODE
+        if ($status -eq 0) { return }
+        if ($status -notin @(18,28,33,55,56) -or
+            !(Test-Path -LiteralPath $Target -PathType Leaf) -or
+            (Get-Item -LiteralPath $Target).Length -eq 0) { break }
+        if ($status -eq 33) { Remove-Item -LiteralPath $Target }
+    }
+    if ($status -eq 28) { throw "Download timed out for $Name. Rerun the command to try again." }
+    throw "Could not download $Name (curl exit $status)."
+}
+
 function Get-ReleaseAsset([string]$Name, [long]$Limit) {
     $target = Join-Path $work $Name
     if ($AssetsDir) {
@@ -47,9 +65,7 @@ function Get-ReleaseAsset([string]$Name, [long]$Limit) {
         Copy-Item -LiteralPath $source.FullName -Destination $target
     }
     else {
-        & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' `
-            --max-time 180 --max-filesize $Limit --output $target "$repo/releases/download/$Tag/$Name"
-        if ($LASTEXITCODE -ne 0) { throw "Could not download required release asset: $Name" }
+        Receive-HttpsFile $Name "$repo/releases/download/$Tag/$Name" $target $Limit
     }
     $size = (Get-Item -LiteralPath $target).Length
     if ($size -lt 1 -or $size -gt $Limit) { throw "Invalid release asset size: $Name" }
