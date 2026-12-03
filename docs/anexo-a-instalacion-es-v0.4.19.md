@@ -50,7 +50,7 @@ export PATH="$HOME/.local/bin:$PATH"
 codex --version
 ```
 
-Si instalas Codex con npm en Linux, usa `umask 022` antes de instalar el paquete. Si Vitral muestra que el ejecutable nativo permite escritura al grupo o a otros usuarios, sigue la ruta exacta del mensaje. Para un archivo recién instalado y verificado que no se haya expuesto a otros usuarios, aplica `chmod go-w -- 'ruta-exacta-que-muestra-Vitral'`. Si desconoces quién pudo modificar el archivo, reinstala un paquete oficial verificado en una ruta nueva con permisos de escritura solo para tu usuario.
+**Ubuntu y actualizaciones desde 0.4.18.** Para **Reanudar** en el mismo equipo o en otro con Codex instalado mediante npm, Vitral comprueba que solo tu usuario pueda escribir en el ejecutable nativo. Una instalación existente de npm con `umask 0002` puede dejarlo con permiso de escritura para el grupo. Si Vitral bloquea la reanudación por este motivo, el mensaje muestra el archivo exacto y el comando `chmod go-w -- 'ruta-exacta-que-muestra-Vitral'`. Usa ese comando para un archivo recién instalado y verificado que no se haya expuesto a otros usuarios. Si desconoces quién pudo modificar el archivo, reinstala un paquete oficial verificado en una ruta nueva después de ejecutar `umask 022`.
 
 En Windows, usa el paquete npm oficial con la instalación de Node.js para tu usuario. Comprueba que `codex --version` imprime `codex-cli 0.171.0` antes de continuar.
 
