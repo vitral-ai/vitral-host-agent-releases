@@ -141,7 +141,7 @@ En Windows, abre una terminal nueva después de la instalación para cargar el p
 
 En Linux con systemd, la instalación configura el `PATH` de los servicios de usuario. Incluye `$HOME/.local/bin` y las rutas absolutas con las que instalaste Codex o Claude Code. Si **Reanudar** no ofrece tu equipo, ejecuta `vitral-host status` para comprobar qué agente falta.
 
-Si vas a usar Codex en Windows, configura y aprueba el gancho **SessionStart** con el paso de Windows del apartado 2. En Linux y macOS el asistente intenta instalarlo. Si informa que falta, ejecuta el paso manual con el ejecutable de tu instalación guiada. Abre una sesión nueva después de configurarlo.
+Si vas a usar Codex en Windows, configura y aprueba el gancho **SessionStart** con el paso de Windows del apartado 2. En Linux y macOS el asistente intenta instalarlo. Si informa que falta, usa el ejecutable instalado del servicio, normalmente `\${VITRAL_TUNNEL_HOME:-$HOME/.vitral-tunnel}/vitral-host`. Ejecuta `version --running` con ese binario y comprueba que `running_executable` muestra la misma ruta antes de ejecutar `install-session-hook codex` o `install-session-hook claude` con él. Abre una sesión nueva después de configurarlo.
 
 [Instrucciones oficiales del asistente](https://github.com/vitral-ai/vitral-host-agent-releases/blob/host-agent-publish-v0.4.19/README.md)
 
