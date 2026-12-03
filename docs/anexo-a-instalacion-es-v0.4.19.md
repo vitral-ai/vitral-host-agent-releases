@@ -6,6 +6,58 @@ Usa **CSL 0.5.20** en todos los equipos de la prueba. Si el ensayo usa una cuent
 
 [Publicación firmada de Vitral Host 0.4.19](https://github.com/vitral-ai/vitral-host-agent-releases/releases/tag/host-agent-publish-v0.4.19)
 
+## Preparar Codex para Reanudar
+
+Para **Reanudar** con Codex en este ensayo, usa **Codex CLI 0.172.0** en Linux y macOS y **0.171.0** en Windows. En Linux y macOS usa el paquete nativo oficial completo, que incluye `codex-package.json` y `bin/codex`. Instálalo antes de ejecutar el asistente para que este encuentre el ejecutable.
+
+En Linux o macOS ejecuta este bloque con el usuario nuevo del ensayo. La ruta `$HOME/.local/bin` debe preceder a cualquier otra instalación de Codex en `PATH`.
+
+```bash
+(
+  set -eu
+  umask 022
+  case "$(uname -s):$(uname -m)" in
+    Linux:x86_64) target=x86_64-unknown-linux-musl; sha=63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991 ;;
+    Linux:aarch64) target=aarch64-unknown-linux-musl; sha=faf17b8071927f33346a805dc8cb45de4e08c0d75cf0e5e68cecddca28b8861e ;;
+    Darwin:arm64) target=aarch64-apple-darwin; sha=0970016d48209a09c4039139629ed79b4a31c5e3d864e792c043419d98fa6466 ;;
+    Darwin:x86_64) target=x86_64-apple-darwin; sha=b5e94828f45171f13d81de2b96cae05c0b7e6a7f2f7d3c9d4e748be3d3906c02 ;;
+    *) exit 1 ;;
+  esac
+  etapa=$(mktemp -d)
+  trap 'rm -rf -- "$etapa"' EXIT
+  archivo="$etapa/codex.tar.gz"
+  curl -fsSLo "$archivo" "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-$target.tar.gz"
+  if [ "$(uname -s)" = Darwin ]; then
+    printf '%s  %s\n' "$sha" "$archivo" | shasum -a 256 -c
+  else
+    printf '%s  %s\n' "$sha" "$archivo" | sha256sum -c
+  fi
+  mkdir "$etapa/paquete"
+  tar -xzf "$archivo" -C "$etapa/paquete"
+  metadata=$(find "$etapa/paquete" -name codex-package.json -type f)
+  test -f "$metadata"
+  paquete=$(dirname "$metadata")
+  test -x "$paquete/bin/codex"
+  destino="$HOME/.local/share/vitral-codex/0.172.0-$target"
+  mkdir -p "$HOME/.local/bin" "$(dirname "$destino")"
+  test ! -e "$destino"
+  test ! -e "$HOME/.local/bin/codex"
+  test ! -L "$HOME/.local/bin/codex"
+  mv "$paquete" "$destino"
+  ln -s "$destino/bin/codex" "$HOME/.local/bin/codex"
+)
+export PATH="$HOME/.local/bin:$PATH"
+codex --version
+```
+
+En Windows, usa el paquete npm oficial con la instalación de Node.js para tu usuario. Comprueba que `codex --version` imprime `codex-cli 0.171.0` antes de continuar.
+
+```powershell
+npm install -g @openai/codex@0.171.0
+if ($LASTEXITCODE -ne 0) { throw 'Falló la instalación de Codex' }
+codex --version
+```
+
 ## 1. Instalación guiada
 
 Usa esta opción para el ensayo de **Reanudar en otro equipo** en los tres sistemas. Descarga y comprueba el ejecutable firmado de Vitral Host, instala los componentes que necesita y ejecuta `vitral-host setup` para preparar el equipo y el colector de Sesiones. El instalador elige la versión de 64 bits adecuada para el procesador. El asistente distingue dos aprobaciones. Para el **colector**, abre en el mismo equipo el enlace que imprime la terminal si el navegador no se abre solo. Autoriza allí el acceso del colector. Este paso no usa un código. Para la **máquina**, abre la página de conexión que indique Vitral Host e introduce el código que aparece en la terminal. Usa tu cuenta DEV en las dos páginas. Si se acaba el tiempo de aprobación del colector, sigue el comando de reintento que muestra la terminal.
@@ -107,7 +159,7 @@ curl -fsSLo install.sh "https://raw.githubusercontent.com/vitral-ai/vitral-host-
   bash install.sh --tag "$tag" &&
   "$HOME/.local/bin/vitral-host" version &&
   VITRAL_API=https://api-dev.vitralai.com "$HOME/.local/bin/vitral-host" install
-host="$HOME/.local/bin/vitral-host"
+host="${VITRAL_TUNNEL_HOME:-$HOME/.vitral-tunnel}/vitral-host"
 "$host" status
 "$host" install-session-hook codex
 "$host" install-session-hook claude
@@ -164,13 +216,13 @@ $env:VITRAL_API = 'https://api-dev.vitralai.com'
 #### Gancho SessionStart de Codex en Windows
 
 Con el mismo usuario que ejecutará Codex, abre `%USERPROFILE%\.codex\hooks.json` o el archivo del `CODEX_HOME`
-que ya uses. Integra este objeto en la lista `hooks.SessionStart` y conserva los ganchos existentes. Si el archivo es nuevo, copia el bloque completo. Sustituye la ruta de ejemplo por la ruta absoluta de `$hostExe` que usaste en el apartado de instalación. En un valor JSON, escribe cada barra invertida dos veces. El ejemplo usa PowerShell como shell de Codex. Con CMD, usa la ruta entre comillas dobles escapadas en JSON y quita el operador `&`.
+que ya uses. Integra este objeto en la lista `hooks.SessionStart` y conserva los ganchos existentes. Si el archivo es nuevo, copia el bloque completo. Sustituye la ruta de ejemplo por la ruta absoluta del **Host en ejecución** que muestra `& $hostExe version --running`, normalmente `%USERPROFILE%\.vitral-tunnel\vitral-host.exe`. Para Reanudar en esta versión, escribe la ruta con barras `/` y sin espacios, comillas ni el operador `&`.
 
 ```json
 {
   "hooks": {
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "& 'C:\\ruta\\vitral-host.exe' keeper-native-id codex", "timeout": 3, "statusMessage": "Vitral session link"}]}
+      {"hooks": [{"type": "command", "command": "C:/Users/tu-usuario/.vitral-tunnel/vitral-host.exe keeper-native-id codex", "timeout": 3, "statusMessage": "Vitral session link"}]}
     ]
   }
 }
@@ -179,7 +231,7 @@ que ya uses. Integra este objeto en la lista `hooks.SessionStart` y conserva los
 Abre una sesión nueva de Codex. En la revisión de ganchos, comprueba que **Vitral session link** llama a ese
 ejecutable verificado y apruébalo. Si tu versión de Codex ofrece un proceso compartido, abre la sesión con
 `& $hostExe run -- codex --no-daemon` desde PowerShell. Si vas a usar Claude Code, configura también su gancho
-**SessionStart** con el procedimiento de la guía. Comprueba con `& $hostExe keeper-list` que el agente en vivo
+**SessionStart** con el procedimiento de la guía y usa la misma ruta absoluta con barras `/`, seguida de `keeper-native-id claude`. Comprueba con `& $hostExe keeper-list` que el agente en vivo
 tiene `native_session_id`. [Guía de ganchos SessionStart](https://github.com/vitral-ai/vitral-host-agent-releases/blob/host-agent-publish-v0.4.19/docs/session-hooks.md)
 
 Comprueba `python --version`. Usa este bloque para preparar el colector, iniciar sesión en DEV y dejarlo activo mientras la ventana permanezca abierta. Detén el colector con **Ctrl+C** cuando termines.
