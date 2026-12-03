@@ -1,0 +1,302 @@
+# Anexo A. Instalar Vitral Host 0.4.19 en DEV
+
+**Vitral Host 0.4.19** firmado y colector de Sesiones **CSL 0.5.20**. Usa tu propia cuenta de **Vitral DEV**, el enlace web de DEV que te entregó el equipo y la misma cuenta local para instalar, usar y retirar Vitral. Abre un navegador en ese equipo para aprobar el acceso. La cuenta de Claude Code o Codex se configura aparte en la herramienta que vayas a usar.
+
+Usa **CSL 0.5.20** en todos los equipos de la prueba. Si el ensayo usa una cuenta DEV nueva, inicia sesión con esa misma cuenta en cada equipo y usa en cada uno el usuario local nuevo asignado. Prepara Codex y Claude Code con sus propios inicios de sesión en ambos equipos antes de intentar reanudar.
+
+[Publicación firmada de Vitral Host 0.4.19](https://github.com/vitral-ai/vitral-host-agent-releases/releases/tag/host-agent-publish-v0.4.19)
+
+## 1. Instalación guiada
+
+Usa esta opción para el ensayo de **Reanudar en otro equipo** en los tres sistemas. Descarga y comprueba el ejecutable firmado de Vitral Host, instala los componentes que necesita y ejecuta `vitral-host setup` para preparar el equipo y el colector de Sesiones. El instalador elige la versión de 64 bits adecuada para el procesador. El asistente distingue dos aprobaciones. Para el **colector**, abre en el mismo equipo el enlace que imprime la terminal si el navegador no se abre solo. Autoriza allí el acceso del colector. Este paso no usa un código. Para la **máquina**, abre la página de conexión que indique Vitral Host e introduce el código que aparece en la terminal. Usa tu cuenta DEV en las dos páginas. Si se acaba el tiempo de aprobación del colector, sigue el comando de reintento que muestra la terminal.
+
+Cuando aparezca `Sessions to upload [new / last / all / folders] (new)`, pulsa **Enter** para enviar solo conversaciones nuevas. Haz la prueba con contenido que puedas compartir en DEV. Las conversaciones seleccionadas se suben con su contenido completo. Si eliges **all**, lee el aviso y confirma solo si revisaste que tus conversaciones anteriores no contienen contraseñas, claves ni otros datos que no debas subir.
+
+### Linux
+
+Necesitas una sesión de usuario con systemd, Bash, `curl`, `tar`, `sha256sum` y un navegador. Comprueba que `systemctl --user status` muestra el gestor de tu usuario.
+
+### macOS
+
+Necesitas un Mac Intel o Apple Silicon, una sesión gráfica iniciada, Terminal y un navegador. Usa Terminal en modo nativo. Los comandos de abajo usan Bash y las herramientas del sistema. El instalador prepara sus propias dependencias.
+
+### Comandos para Linux y macOS
+
+Copia el bloque completo. La carpeta de descarga mantiene juntos los archivos de la versión oficial del asistente.
+
+```bash
+(
+  set -e
+  mkdir -p "$HOME/vitral-dev-instalador"
+  cd "$HOME/vitral-dev-instalador"
+  tag=host-agent-publish-v0.4.19
+  base="https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag"
+  for archivo in setup.sh install.sh setup-dependencies.tsv verify-setup-tree.py; do
+    curl -fsSLo "$archivo" "$base/$archivo"
+  done
+  bash setup.sh --tag "$tag" \
+    --api https://api-dev.vitralai.com \
+    --registry https://session-registry-dev.vitralai.com/session-registry/v1 \
+    --discovery-url https://api-dev.vitralai.com/native-auth/v1/.well-known/oauth-authorization-server \
+    --client-id vitral-session-collector-dev
+)
+```
+
+El asistente debe mostrar `Verified OK` y `Verified and installed` antes de usar el ejecutable. Si falla la verificación, detente. Después de las dos aprobaciones, comprueba lo siguiente.
+
+```bash
+host="$HOME/.local/share/vitral/guided-setup/host-agent-publish-v0.4.19/vitral-host"
+"$host" version
+"$host" status
+"$host" doctor
+```
+
+### Windows 11
+
+Necesitas Windows 11 x64 o ARM64, una sesión de escritorio iniciada, Windows PowerShell, `curl.exe`, `tar.exe` y un navegador. En un equipo ARM64 el comprobador de firma usa la compatibilidad x64 de Windows. Abre PowerShell con tu usuario habitual. El permiso para ejecutar el instalador se aplica solo a la ventana de PowerShell que se abre para ese comando.
+
+```powershell
+$tag = 'host-agent-publish-v0.4.19'
+$base = "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag"
+$carpeta = Join-Path $HOME 'vitral-dev-instalador'
+New-Item -ItemType Directory -Path $carpeta -Force | Out-Null
+Set-Location $carpeta
+foreach ($archivo in 'setup.ps1','install.ps1','setup-dependencies.tsv','verify-setup-tree.py') {
+    curl.exe -fsSLo $archivo "$base/$archivo"
+    if ($LASTEXITCODE -ne 0) { throw "Falló la descarga de $archivo" }
+}
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Tag $tag `
+    -Api 'https://api-dev.vitralai.com' `
+    -Registry 'https://session-registry-dev.vitralai.com/session-registry/v1' `
+    -DiscoveryUrl 'https://api-dev.vitralai.com/native-auth/v1/.well-known/oauth-authorization-server' `
+    -ClientId 'vitral-session-collector-dev'
+if ($LASTEXITCODE -ne 0) { throw 'La instalación no terminó' }
+$hostExe = Join-Path $env:LOCALAPPDATA "Vitral\guided-setup\$tag\vitral-host.exe"
+& $hostExe version
+& $hostExe status
+& $hostExe doctor
+```
+
+El asistente debe mostrar `Verified OK` y `Verified and installed`. Si falla la comprobación, detente.
+
+### Cómo saber que funcionó
+
+- `version` muestra **0.4.19**. En `status`, tu equipo tiene un identificador `host_id` y aparecen `revoked=no` y `tunnel=running`.
+- En la instalación guiada, `doctor` muestra `paired=true enabled=true running=true` para el colector. El servicio del colector se inicia con tu sesión de usuario. En Windows, el host y el colector se ven como tareas de tu usuario en el Programador de tareas.
+- En la web de **DEV**, comprueba que tu equipo está conectado. Abre una terminal, ejecuta `echo vitral-dev-ok` y ciérrala. Inicia una conversación de prueba **nueva** en Claude Code o Codex en ese equipo. Búscala en **Sesiones** y ábrela. Si aún no aparece, comprueba el estado del colector y verifica que usaste la misma cuenta DEV en el navegador.
+
+En Windows, abre una terminal nueva después de la instalación para cargar el perfil de PowerShell.
+
+En Linux con systemd, la instalación configura el `PATH` de los servicios de usuario. Incluye `$HOME/.local/bin` y las rutas absolutas con las que instalaste Codex o Claude Code. Si **Reanudar** no ofrece tu equipo, ejecuta `vitral-host status` para comprobar qué agente falta.
+
+Si vas a usar Codex en Windows, configura y aprueba el gancho **SessionStart** con el paso de Windows del apartado 2. En Linux y macOS el asistente intenta instalarlo. Si informa que falta, ejecuta el paso manual con el ejecutable de tu instalación guiada. Abre una sesión nueva después de configurarlo.
+
+[Instrucciones oficiales del asistente](https://github.com/vitral-ai/vitral-host-agent-releases/blob/host-agent-publish-v0.4.19/README.md)
+
+## 2. Alternativa manual
+
+Úsala si el asistente no está disponible. Si el asistente llegó a iniciar algún servicio, detén primero esa instalación con el apartado 4. Para el ensayo de reanudación, sigue el apartado 1, que vincula el perfil verificado del colector al host. Instala **Cosign v3** y comprueba que `cosign version` funciona desde la terminal. Para el colector manual, usa Python 3.13 o posterior. Para las sesiones persistentes en Linux o macOS, instala también `tmux` y comprueba `tmux -V`. En Windows mantén abierta tu sesión de escritorio. [Instalación de Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+
+### Linux y macOS
+
+El instalador oficial comprueba con Cosign quién firmó el manifiesto de la versión exacta y luego compara el SHA-256 del ejecutable para tu equipo. Si cualquiera de las dos comprobaciones falla, detente. El comando `install` registra el host con DEV. Abre la dirección que indique, inicia sesión con tu cuenta DEV y aprueba el código que aparece.
+
+```bash
+tag=host-agent-publish-v0.4.19
+curl -fsSLo install.sh "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.sh" &&
+  bash install.sh --tag "$tag" &&
+  "$HOME/.local/bin/vitral-host" version &&
+  VITRAL_API=https://api-dev.vitralai.com "$HOME/.local/bin/vitral-host" install
+host="$HOME/.local/bin/vitral-host"
+"$host" status
+"$host" install-session-hook codex
+"$host" install-session-hook claude
+```
+
+Ejecuta los dos comandos de gancho con el mismo usuario local que ejecutará Codex y Claude Code. Para Codex debe aparecer `Installed the trusted Vitral Codex SessionStart hook.`. Si ya usas `CODEX_HOME`, conserva ese mismo perfil al instalar el gancho y al iniciar Codex.
+
+Prepara el colector en una carpeta propia. Este bloque usa el código publicado de CSL 0.5.20 y comprueba su SHA-256 antes de extraerlo.
+
+```bash
+(
+  set -e
+  umask 077
+  carpeta="$HOME/vitral-dev-manual"
+  mkdir -p "$carpeta/csl" "$carpeta/collector"
+  cd "$carpeta"
+  curl -fsSLo csl.tar.gz https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/5bb3600e59fec2d4337b8a78aa08afc5902b3faa
+  printf '%s  %s\n' f2dc2af0c6aeda55b85e8ebea5a95516b96adb41a957218bd3fddf12e6c3eed3 csl.tar.gz |
+    shasum -a 256 -c -
+  tar -xzf csl.tar.gz --strip-components=1 -C csl
+)
+```
+
+En Linux, si `shasum` no está disponible, sustituye `shasum -a 256 -c -` por `sha256sum -c -`. Luego inicia sesión en el navegador con la misma cuenta DEV. Mantén abierta esta terminal para que el colector funcione. Puedes detenerlo con **Ctrl+C**.
+
+```bash
+carpeta="$HOME/vitral-dev-manual"
+python3 "$carpeta/csl/csl_sync.py" sync --home "$carpeta/collector" configure --selection new &&
+python3 "$carpeta/csl/csl_sync.py" sync --home "$carpeta/collector" sign-in \
+  --endpoint https://session-registry-dev.vitralai.com/session-registry/v1 \
+  --discovery-url https://api-dev.vitralai.com/native-auth/v1/.well-known/oauth-authorization-server \
+  --client-id vitral-session-collector-dev &&
+python3 "$carpeta/csl/csl_sync.py" sync --home "$carpeta/collector" register-device &&
+python3 "$carpeta/csl/csl_sync.py" sync --home "$carpeta/collector" watch
+```
+
+### Windows 11
+
+Para el ensayo de **Reanudar**, usa la instalación guiada en Windows. El procedimiento manual de Windows de abajo permite instalar el host y subir grabaciones. Ejecuta desde una carpeta de trabajo en PowerShell. El instalador hace las mismas dos comprobaciones de firma y SHA-256. `install` muestra el código del equipo para que lo apruebes con tu cuenta DEV.
+
+```powershell
+$tag = 'host-agent-publish-v0.4.19'
+curl.exe -fsSLo install.ps1 "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.ps1"
+if ($LASTEXITCODE -ne 0) { throw 'Falló la descarga del instalador' }
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Tag $tag
+if ($LASTEXITCODE -ne 0) { throw 'Falló la instalación verificada' }
+$hostExe = Join-Path $env:LOCALAPPDATA 'Vitral\bin\vitral-host.exe'
+& $hostExe version
+$env:VITRAL_API = 'https://api-dev.vitralai.com'
+& $hostExe install
+& $hostExe status
+```
+
+#### Gancho SessionStart de Codex en Windows
+
+Con el mismo usuario que ejecutará Codex, abre `%USERPROFILE%\.codex\hooks.json` o el archivo del `CODEX_HOME`
+que ya uses. Integra este objeto en la lista `hooks.SessionStart` y conserva los ganchos existentes. Si el archivo es nuevo, copia el bloque completo. Sustituye la ruta de ejemplo por la ruta absoluta de `$hostExe` que usaste en el apartado de instalación. En un valor JSON, escribe cada barra invertida dos veces. El ejemplo usa PowerShell como shell de Codex. Con CMD, usa la ruta entre comillas dobles escapadas en JSON y quita el operador `&`.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "& 'C:\\ruta\\vitral-host.exe' keeper-native-id codex", "timeout": 3, "statusMessage": "Vitral session link"}]}
+    ]
+  }
+}
+```
+
+Abre una sesión nueva de Codex. En la revisión de ganchos, comprueba que **Vitral session link** llama a ese
+ejecutable verificado y apruébalo. Si tu versión de Codex ofrece un proceso compartido, abre la sesión con
+`& $hostExe run -- codex --no-daemon` desde PowerShell. Si vas a usar Claude Code, configura también su gancho
+**SessionStart** con el procedimiento de la guía. Comprueba con `& $hostExe keeper-list` que el agente en vivo
+tiene `native_session_id`. [Guía de ganchos SessionStart](https://github.com/vitral-ai/vitral-host-agent-releases/blob/host-agent-publish-v0.4.19/docs/session-hooks.md)
+
+Comprueba `python --version`. Usa este bloque para preparar el colector, iniciar sesión en DEV y dejarlo activo mientras la ventana permanezca abierta. Detén el colector con **Ctrl+C** cuando termines.
+
+```powershell
+$carpeta = Join-Path $HOME 'vitral-dev-manual'
+$codigo = Join-Path $carpeta 'csl'
+$estado = Join-Path $carpeta 'collector'
+$archivo = Join-Path $carpeta 'csl.tar.gz'
+New-Item -ItemType Directory -Path $codigo,$estado -Force | Out-Null
+curl.exe -fsSLo $archivo 'https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/5bb3600e59fec2d4337b8a78aa08afc5902b3faa'
+if ($LASTEXITCODE -ne 0) { throw 'Falló la descarga del colector' }
+$sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivo).Hash
+if ($sha -ine 'f2dc2af0c6aeda55b85e8ebea5a95516b96adb41a957218bd3fddf12e6c3eed3') {
+    throw 'El SHA-256 del colector no coincide'
+}
+tar.exe -xzf $archivo --strip-components=1 -C $codigo
+if ($LASTEXITCODE -ne 0) { throw 'Falló la extracción del colector' }
+$csl = Join-Path $codigo 'csl_sync.py'
+python $csl sync --home $estado configure --selection new
+if ($LASTEXITCODE -ne 0) { throw 'Falló la selección de sesiones' }
+python $csl sync --home $estado sign-in `
+    --endpoint 'https://session-registry-dev.vitralai.com/session-registry/v1' `
+    --discovery-url 'https://api-dev.vitralai.com/native-auth/v1/.well-known/oauth-authorization-server' `
+    --client-id 'vitral-session-collector-dev'
+if ($LASTEXITCODE -ne 0) { throw 'Falló el inicio de sesión' }
+python $csl sync --home $estado register-device
+if ($LASTEXITCODE -ne 0) { throw 'Falló el registro del colector' }
+python $csl sync --home $estado watch
+```
+
+Para comprobar el colector manual, ejecuta desde otra terminal la misma invocación de Python con `status` en lugar de `watch` y confirma que la conversación nueva aparece en **Sesiones** de DEV. [Publicación de CSL 0.5.20](https://github.com/vitral-ai/context-session-librarian/releases/tag/v0.5.20)
+
+## 3. Reanudar en otro equipo
+
+1. Instala y verifica Vitral Host **0.4.19** y el colector **CSL 0.5.20** en el origen y el destino. Comprueba
+   que ambos equipos están conectados en **DEV** con la misma cuenta. Antes de empezar, confirma con quien
+   coordina el ensayo que **Reanudar en otro equipo** está habilitado para esos equipos.
+2. En la terminal del equipo de origen, inicia una conversación nueva en Codex o Claude Code. Envía un mensaje
+   de prueba y espera la respuesta. Comprueba que la sesión aparece en **Sesiones** y que su agente en vivo
+   tiene un `native_session_id`. Sal del agente normalmente y espera a que la grabación figure como **Completa**.
+3. Abre la grabación en **Sesiones** y pulsa **Reanudar**. Selecciona el otro equipo por su nombre. Si el destino
+   no aparece, comprueba que ambos equipos siguen conectados, que el colector y el agente funcionan allí
+   y que ambos pertenecen a tu cuenta DEV. Deja el intento pendiente si Vitral indica que está verificando
+   la reanudación y usa **Comprobar estado** para seguirlo.
+4. Si se ofrece una terminal para confirmar la reanudación, ábrela y envía un mensaje cuando lo pida Vitral.
+   Cuando aparezca **Abrir en vivo**, abre la conversación en el destino. Comprueba que conserva el intercambio
+   anterior y responde a un mensaje nuevo. Si el ensayo incluye archivos del espacio de trabajo, comprueba la
+   copia restaurada antes de dar por terminada la prueba.
+5. Para la vuelta, termina el agente en el destino y espera a que la grabación vuelva a estar completa. Usa
+   **Sesiones → Reanudar** y elige el equipo anterior. Haz la prueba con Codex y con Claude Code en
+   conversaciones separadas.
+
+## 4. Retirar Vitral al terminar
+
+Primero cierra las terminales de prueba. Aplica estos pasos solo a los servicios y archivos que instalaste para esta prueba. Si quieres retirar también la autorización en DEV, localiza **tu** equipo por el identificador de `status` y revoca ese equipo en la web de DEV. Retirar la instalación local no borra las conversaciones que ya aparecen en Sesiones.
+
+### Linux
+
+Usa la variable `host` del método con el que instalaste. Si abriste una terminal nueva, vuelve a definirla con la ruta de ese apartado.
+
+```bash
+"$host" stop
+"$host" uninstall
+systemctl --user disable --now vitral-host.service
+rm -f "$HOME/.config/systemd/user/vitral-host.service"
+```
+
+Si usaste el asistente, retira también el servicio del colector.
+
+```bash
+systemctl --user disable --now csl-sync.service
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/csl-sync.service"
+```
+
+Al final, ejecuta `systemctl --user daemon-reload`.
+
+### macOS
+
+Usa la variable `host` de tu instalación. Ejecuta desde la misma cuenta gráfica.
+
+```bash
+"$host" stop
+"$host" uninstall
+rm -f "$HOME/Library/LaunchAgents/ai.vitral.host.plist"
+```
+
+Si usaste el asistente, retira también el servicio del colector. Si el primer comando indica que el servicio ya no está cargado, puedes quitar el archivo.
+
+```bash
+launchctl bootout "gui/$(id -u)/ai.vitral.csl"
+rm -f "$HOME/Library/LaunchAgents/ai.vitral.csl.plist"
+```
+
+### Windows 11
+
+Usa `$hostExe` de tu instalación.
+
+```powershell
+& $hostExe stop
+& $hostExe uninstall
+$estadoHost = Join-Path $env:USERPROFILE '.vitral-tunnel'
+$accionHost = 'service-run --state "' + $estadoHost + '"'
+Get-ScheduledTask -TaskPath '\' -TaskName 'Vitral Host *' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Actions.Arguments -eq $accionHost } |
+    Unregister-ScheduledTask -Confirm:$false
+```
+
+**Solo si usaste el asistente** y esa tarea corresponde a esta instalación, quita también la tarea del colector.
+
+```powershell
+Stop-ScheduledTask -TaskPath '\' -TaskName 'CSL Session Collector'
+Unregister-ScheduledTask -TaskPath '\' -TaskName 'CSL Session Collector' -Confirm:$false
+```
+
+### Cerrar sesión del colector y quitar los archivos
+
+- **Manual.** Detén `watch` con **Ctrl+C**. Ejecuta la invocación de Python que usaste para `watch`, sustituyendo `watch` por `sign-out`.
+- **Guiada.** Después de quitar el servicio o la tarea, elimina la carpeta `guided-setup` de esta prueba para retirar el colector y su estado local. Está en `~/.local/share/vitral/` en Linux y macOS, y en `%LOCALAPPDATA%\Vitral\` en Windows.
+- Si esta instalación era nueva y quieres quitar todo lo instalado para la prueba, borra también tu carpeta `.vitral-tunnel` desde el explorador de archivos. Elimina `vitral-dev-instalador` si la creaste. Para la instalación manual, elimina `vitral-dev-manual` y el ejecutable descargado. Su ruta es `~/.local/bin/vitral-host` en Linux y macOS, o `%LOCALAPPDATA%\Vitral\bin\vitral-host.exe` en Windows. Conserva tus carpetas de Claude Code y Codex.
