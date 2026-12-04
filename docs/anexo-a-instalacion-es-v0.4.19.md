@@ -299,13 +299,21 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
   set -eu
   state="$HOME/.vitral-tunnel"
   test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
-  systemctl --user is-active --quiet vitral-host.service
+  unit=vitral-host.service
+  host="$state/vitral-host"
+  verificar_host() {
+    systemctl --user is-active --quiet "$unit" &&
+      pid=$(systemctl --user show -p MainPID --value "$unit") &&
+      test "$(readlink -f "/proc/$pid/exe")" = "$(realpath -e "$host")" &&
+      grep -zFxq "VITRAL_TUNNEL_HOME=$state" "/proc/$pid/environ"
+  }
+  verificar_host
   config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vitral-host.service.d"
   mkdir -p "$config"
   printf '[Service]\nEnvironment=VITRAL_WORKSPACE_COLLECTOR=1\n' > "$config/99-vitral-workspace-collector.conf"
   systemctl --user daemon-reload
-  systemctl --user restart vitral-host.service
-  pid=$(systemctl --user show -p MainPID --value vitral-host.service)
+  systemctl --user restart "$unit"
+  verificar_host
   grep -zFxq VITRAL_WORKSPACE_COLLECTOR=1 "/proc/$pid/environ"
   printf 'Copia de archivos activada en el Host DEV\n'
 )
@@ -319,9 +327,19 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
   domain="gui/$(id -u)"
   label=ai.vitral.host
   plist="$HOME/Library/LaunchAgents/$label.plist"
-  test "$(cat "$HOME/.vitral-tunnel/api_url")" = https://api-dev.vitralai.com
+  state="$HOME/.vitral-tunnel"
+  host="$state/vitral-host"
+  test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
   launchctl print "$domain/$label" >/dev/null 2>&1 || domain="user/$(id -u)"
-  launchctl print "$domain/$label" >/dev/null
+  verificar_host() {
+    test "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist")" = "$host" &&
+      test "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:VITRAL_TUNNEL_HOME' "$plist")" = "$state" &&
+      loaded=$(launchctl print "$domain/$label" | sed 's/^[[:space:]]*//') &&
+      grep -Fxq "path = $plist" <<<"$loaded" &&
+      grep -Fxq "program = $host" <<<"$loaded" &&
+      grep -Fxq "VITRAL_TUNNEL_HOME => $state" <<<"$loaded"
+  }
+  verificar_host
   cp -p -n "$plist" "$plist.pre-workspace"
   key=EnvironmentVariables:VITRAL_WORKSPACE_COLLECTOR
   /usr/libexec/PlistBuddy -c "Set :$key 1" "$plist" 2>/dev/null ||
@@ -329,7 +347,8 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
   plutil -lint "$plist"
   launchctl bootout "$domain/$label"
   launchctl bootstrap "$domain" "$plist"
-  launchctl print "$domain/$label" | grep -F 'VITRAL_WORKSPACE_COLLECTOR => 1'
+  verificar_host
+  grep -Fx 'VITRAL_WORKSPACE_COLLECTOR => 1' <<<"$loaded"
 )
 ```
 
@@ -360,7 +379,20 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
     Start-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
     $guardada = Get-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
     if ($guardada.Actions.Arguments -cne $accion.Arguments) { throw 'La tarea no guardó el ajuste.' }
-    & $bin version --running
+    $estadoPrevio = $env:VITRAL_TUNNEL_HOME
+    try {
+        $env:VITRAL_TUNNEL_HOME = $estado
+        $version = @(& $bin version --running)
+        if ($LASTEXITCODE -ne 0) { throw 'Comprueba la versión cuando el Host se conecte.' }
+        $ejecutable = @($version | Where-Object { $_ -like 'running_executable=*' })
+        if ($ejecutable.Count -ne 1 -or
+            ($ejecutable[0].Substring('running_executable='.Length) | ConvertFrom-Json) -ne $bin) {
+            throw 'Comprueba el ejecutable al conectarse el Host antes de la prueba.'
+        }
+        $version
+    } finally {
+        $env:VITRAL_TUNNEL_HOME = $estadoPrevio
+    }
 }
 ```
 
