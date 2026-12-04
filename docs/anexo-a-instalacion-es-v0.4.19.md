@@ -314,8 +314,8 @@ with open(f"/proc/{pid}/environ", "rb") as stream:
     env = stream.read().split(b"\0")
 if [item for item in env if item.startswith(b"VITRAL_TUNNEL_HOME=")] != [b"VITRAL_TUNNEL_HOME=" + os.fsencode(state)]:
     sys.exit("El servicio activo usa otro directorio de estado.")
-if any(item.removeprefix(b"VITRAL_API=").rstrip(b"/") not in (b"", b"https://api-dev.vitralai.com")
-       for item in env if item.startswith(b"VITRAL_API=")):
+apis = [item.removeprefix(b"VITRAL_API=") for item in env if item.startswith(b"VITRAL_API=")]
+if any(api and api.rstrip(b"/") != b"https://api-dev.vitralai.com" for api in apis):
     sys.exit("El Host activo usa una API distinta de DEV.")
 PYTHON
   }
