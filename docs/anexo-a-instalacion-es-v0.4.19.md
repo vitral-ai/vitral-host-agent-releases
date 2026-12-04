@@ -287,6 +287,159 @@ Para comprobar el colector manual, ejecuta desde otra terminal la misma invocaci
    **Sesiones → Reanudar** y elige el equipo anterior. Haz la prueba con Codex y con Claude Code en
    conversaciones separadas.
 
+
+### Activar la copia de archivos en Vitral Host 0.4.19
+
+En cada equipo independiente del ensayo, entra con la misma cuenta local que instaló Vitral. Termina los agentes abiertos antes de reiniciar el Host. Elige **un** bloque según el sistema del equipo. El bloque activa `VITRAL_WORKSPACE_COLLECTOR=1` para el servicio de ese usuario. Usa solo equipos de prueba inscritos en DEV y una carpeta de trabajo de prueba.
+
+#### Linux con systemd de usuario
+
+```bash
+(
+  set -eu
+  state="$HOME/.vitral-tunnel"
+  test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
+  unit=vitral-host.service
+  host="$state/vitral-host"
+  verificar_host() {
+    systemctl --user is-active --quiet "$unit" &&
+      pid=$(systemctl --user show -p MainPID --value "$unit") &&
+      test "$(readlink -f "/proc/$pid/exe")" = "$(realpath -e "$host")" &&
+      python3 - "$pid" "$state" <<'PYTHON'
+import os
+import sys
+
+pid, state = sys.argv[1:]
+with open(f"/proc/{pid}/environ", "rb") as stream:
+    env = stream.read().split(b"\0")
+if [item for item in env if item.startswith(b"VITRAL_TUNNEL_HOME=")] != [b"VITRAL_TUNNEL_HOME=" + os.fsencode(state)]:
+    sys.exit("El servicio activo usa otro directorio de estado.")
+apis = [item.removeprefix(b"VITRAL_API=") for item in env if item.startswith(b"VITRAL_API=")]
+if any(api and api.rstrip(b"/") != b"https://api-dev.vitralai.com" for api in apis):
+    sys.exit("El Host activo usa una API distinta de DEV.")
+PYTHON
+  }
+  verificar_host
+  config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vitral-host.service.d"
+  mkdir -p "$config"
+  cat > "$config/99-vitral-workspace-collector.conf" <<'UNIT'
+[Service]
+Environment=VITRAL_WORKSPACE_COLLECTOR=1
+UnsetEnvironment=VITRAL_API
+ExecStartPre=/usr/bin/python3 -c 'import os,pathlib,sys; p=pathlib.Path(sys.argv[1]); sys.exit(0 if os.getenv("VITRAL_TUNNEL_HOME")==str(p) and (not os.getenv("VITRAL_API") or os.environ["VITRAL_API"].rstrip("/")=="https://api-dev.vitralai.com") and (p/"api_url").read_text().strip()=="https://api-dev.vitralai.com" else 1)' "%h/.vitral-tunnel"
+UNIT
+  systemctl --user daemon-reload
+  systemctl --user restart "$unit"
+  verificar_host
+  grep -zFxq VITRAL_WORKSPACE_COLLECTOR=1 "/proc/$pid/environ"
+  printf 'Copia de archivos activada en el Host DEV\n'
+)
+```
+
+#### macOS con el LaunchAgent del usuario
+
+```bash
+(
+  set -eu
+  domain="gui/$(id -u)"
+  label=ai.vitral.host
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  state="$HOME/.vitral-tunnel"
+  host="$state/vitral-host"
+  test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
+  launchctl print "$domain/$label" >/dev/null 2>&1 || domain="user/$(id -u)"
+  api_dev_o_vacia() {
+    case "$1" in ''|https://api-dev.vitralai.com|https://api-dev.vitralai.com/) return 0 ;; *) return 1 ;; esac
+  }
+  verificar_host() {
+    api_dev_o_vacia "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:VITRAL_API' "$plist" 2>/dev/null || true)" &&
+      api_dev_o_vacia "$(launchctl getenv VITRAL_API || true)" &&
+      test "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist")" = "$host" &&
+      test "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:VITRAL_TUNNEL_HOME' "$plist")" = "$state" &&
+      loaded=$(launchctl print "$domain/$label" | sed 's/^[[:space:]]*//') &&
+      grep -Fxq "path = $plist" <<<"$loaded" &&
+      grep -Fxq "program = $host" <<<"$loaded" &&
+      grep -Fxq "VITRAL_TUNNEL_HOME => $state" <<<"$loaded" &&
+      ! (grep -E '^VITRAL_API =>' <<<"$loaded" | grep -qvE '^VITRAL_API =>( https://api-dev\.vitralai\.com/*)?[[:space:]]*$')
+  }
+  verificar_host
+  cp -p -n "$plist" "$plist.pre-workspace"
+  key=EnvironmentVariables:VITRAL_WORKSPACE_COLLECTOR
+  /usr/libexec/PlistBuddy -c "Set :$key 1" "$plist" 2>/dev/null ||
+    /usr/libexec/PlistBuddy -c "Add :$key string 1" "$plist"
+  /usr/libexec/PlistBuddy -c 'Set :EnvironmentVariables:VITRAL_API https://api-dev.vitralai.com' "$plist" 2>/dev/null ||
+    /usr/libexec/PlistBuddy -c 'Add :EnvironmentVariables:VITRAL_API string https://api-dev.vitralai.com' "$plist"
+  plutil -lint "$plist"
+  launchctl bootout "$domain/$label"
+  launchctl bootstrap "$domain" "$plist"
+  verificar_host
+  grep -Fx 'VITRAL_WORKSPACE_COLLECTOR => 1' <<<"$loaded"
+)
+```
+
+#### Windows 11 con la tarea del usuario
+
+Usa este bloque en una cuenta local nueva para el ensayo, sin una configuración anterior de `VITRAL_API`. Comprueba que la tarea actual es la que instaló Vitral en esa cuenta.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $estado = Join-Path $env:USERPROFILE '.vitral-tunnel'
+    $bin = Join-Path $estado 'vitral-host.exe'
+    if ((Get-Content -Raw (Join-Path $estado 'api_url')).Trim() -ne 'https://api-dev.vitralai.com') {
+        throw 'Este Host debe estar inscrito en DEV.'
+    }
+    if ([Environment]::GetEnvironmentVariable('VITRAL_API', 'Process') -or
+        [Environment]::GetEnvironmentVariable('VITRAL_API', 'User') -or
+        [Environment]::GetEnvironmentVariable('VITRAL_API', 'Machine')) {
+        throw 'Usa una cuenta de ensayo sin una configuración de VITRAL_API.'
+    }
+    $argumentos = 'service-run --state "' + $estado + '"'
+    $tareas = @(Get-ScheduledTask -TaskPath '\' -TaskName 'Vitral Host *' | Where-Object {
+        @($_.Actions).Count -eq 1 -and $_.Actions[0].Execute -eq $bin -and
+        $_.Actions[0].Arguments -ceq $argumentos -and $_.State -eq 'Running'
+    })
+    if ($tareas.Count -ne 1) { throw 'No se encontró una sola tarea activa de esta instalación.' }
+    $tarea = $tareas[0]
+    $script = @'
+$ErrorActionPreference = 'Stop'
+$estado = '{1}'
+if ($env:VITRAL_API -or (Get-Content -Raw (Join-Path $estado 'api_url')).Trim() -ne 'https://api-dev.vitralai.com') {{ exit 5 }}
+$env:VITRAL_WORKSPACE_COLLECTOR = '1'
+& '{0}' service-run --state $estado
+exit $LASTEXITCODE
+'@ -f $bin.Replace("'", "''"), $estado.Replace("'", "''")
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $accion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $estado `
+        -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
+    Stop-ScheduledTask -InputObject $tarea
+    Set-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath -Action $accion | Out-Null
+    Start-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
+    $guardada = Get-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
+    if ($guardada.Actions.Arguments -cne $accion.Arguments) { throw 'La tarea no guardó el ajuste.' }
+    $estadoPrevio = $env:VITRAL_TUNNEL_HOME
+    try {
+        $env:VITRAL_TUNNEL_HOME = $estado
+        $version = @(& $bin version --running)
+        if ($LASTEXITCODE -ne 0) { throw 'Comprueba la versión cuando el Host se conecte.' }
+        $ejecutable = @($version | Where-Object { $_ -like 'running_executable=*' })
+        if ($ejecutable.Count -ne 1 -or
+            ($ejecutable[0].Substring('running_executable='.Length) | ConvertFrom-Json) -ne $bin) {
+            throw 'Comprueba el ejecutable al conectarse el Host antes de la prueba.'
+        }
+        $version
+    } finally {
+        $env:VITRAL_TUNNEL_HOME = $estadoPrevio
+    }
+}
+```
+
+Los bloques también comprueban la API al arrancar. Si el Host deja de iniciar después de otro cambio en su servicio o su inscripción, revisa la configuración de DEV antes de repetir el ensayo.
+
+En Windows, si el Host aún está iniciándose al mostrar la versión, vuelve a consultar `version --running` cuando el equipo se conecte. Antes de reinstalar el Host en Windows, ejecuta `& $hostExe stop` para detener la tarea modificada.
+
+Antes de probar la transferencia, abre una conversación nueva en una carpeta de prueba con un archivo pequeño. Comprueba en **Sesiones → Detalles** que el espacio de trabajo se guardó. En el equipo de destino, verifica el archivo restaurado antes de enviar el siguiente mensaje.
+
 ## 4. Retirar Vitral al terminar
 
 Primero cierra las terminales de prueba. Aplica estos pasos solo a los servicios y archivos que instalaste para esta prueba. Si quieres retirar también la autorización en DEV, localiza **tu** equipo por el identificador de `status` y revoca ese equipo en la web de DEV. Retirar la instalación local no borra las conversaciones que ya aparecen en Sesiones.
