@@ -305,7 +305,19 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
     systemctl --user is-active --quiet "$unit" &&
       pid=$(systemctl --user show -p MainPID --value "$unit") &&
       test "$(readlink -f "/proc/$pid/exe")" = "$(realpath -e "$host")" &&
-      grep -zFxq "VITRAL_TUNNEL_HOME=$state" "/proc/$pid/environ"
+      python3 - "$pid" "$state" <<'PYTHON'
+import os
+import sys
+
+pid, state = sys.argv[1:]
+with open(f"/proc/{pid}/environ", "rb") as stream:
+    env = stream.read().split(b"\0")
+if [item for item in env if item.startswith(b"VITRAL_TUNNEL_HOME=")] != [b"VITRAL_TUNNEL_HOME=" + os.fsencode(state)]:
+    sys.exit("El servicio activo usa otro directorio de estado.")
+if any(item.removeprefix(b"VITRAL_API=").rstrip(b"/") not in (b"", b"https://api-dev.vitralai.com")
+       for item in env if item.startswith(b"VITRAL_API=")):
+    sys.exit("El Host activo usa una API distinta de DEV.")
+PYTHON
   }
   verificar_host
   config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vitral-host.service.d"
@@ -331,13 +343,19 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
   host="$state/vitral-host"
   test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
   launchctl print "$domain/$label" >/dev/null 2>&1 || domain="user/$(id -u)"
+  api_dev_o_vacia() {
+    case "$1" in ''|https://api-dev.vitralai.com|https://api-dev.vitralai.com/) return 0 ;; *) return 1 ;; esac
+  }
   verificar_host() {
-    test "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist")" = "$host" &&
+    api_dev_o_vacia "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:VITRAL_API' "$plist" 2>/dev/null || true)" &&
+      api_dev_o_vacia "$(launchctl getenv VITRAL_API || true)" &&
+      test "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist")" = "$host" &&
       test "$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:VITRAL_TUNNEL_HOME' "$plist")" = "$state" &&
       loaded=$(launchctl print "$domain/$label" | sed 's/^[[:space:]]*//') &&
       grep -Fxq "path = $plist" <<<"$loaded" &&
       grep -Fxq "program = $host" <<<"$loaded" &&
-      grep -Fxq "VITRAL_TUNNEL_HOME => $state" <<<"$loaded"
+      grep -Fxq "VITRAL_TUNNEL_HOME => $state" <<<"$loaded" &&
+      ! (grep -E '^VITRAL_API =>' <<<"$loaded" | grep -qvE '^VITRAL_API =>( https://api-dev\.vitralai\.com/*)?[[:space:]]*$')
   }
   verificar_host
   cp -p -n "$plist" "$plist.pre-workspace"
@@ -354,6 +372,8 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
 
 #### Windows 11 con la tarea del usuario
 
+Usa este bloque en una cuenta local nueva para el ensayo, sin una configuración anterior de `VITRAL_API`. Comprueba que la tarea actual es la que instaló Vitral en esa cuenta.
+
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
@@ -362,6 +382,11 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
     if ((Get-Content -Raw (Join-Path $estado 'api_url')).Trim() -ne 'https://api-dev.vitralai.com') {
         throw 'Este Host debe estar inscrito en DEV.'
     }
+    if ([Environment]::GetEnvironmentVariable('VITRAL_API', 'Process') -or
+        [Environment]::GetEnvironmentVariable('VITRAL_API', 'User') -or
+        [Environment]::GetEnvironmentVariable('VITRAL_API', 'Machine')) {
+        throw 'Usa una cuenta de ensayo sin una configuración de VITRAL_API.'
+    }
     $argumentos = 'service-run --state "' + $estado + '"'
     $tareas = @(Get-ScheduledTask -TaskPath '\' -TaskName 'Vitral Host *' | Where-Object {
         @($_.Actions).Count -eq 1 -and $_.Actions[0].Execute -eq $bin -and
@@ -369,7 +394,7 @@ En cada equipo independiente del ensayo, entra con la misma cuenta local que ins
     })
     if ($tareas.Count -ne 1) { throw 'No se encontró una sola tarea activa de esta instalación.' }
     $tarea = $tareas[0]
-    $script = '$env:VITRAL_WORKSPACE_COLLECTOR = "1"; & ''{0}'' service-run --state ''{1}''; exit $LASTEXITCODE' -f
+    $script = 'if ($env:VITRAL_API) {{ exit 5 }}; $env:VITRAL_WORKSPACE_COLLECTOR = "1"; & ''{0}'' service-run --state ''{1}''; exit $LASTEXITCODE' -f
         $bin.Replace("'", "''"), $estado.Replace("'", "''")
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     $accion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $estado `
