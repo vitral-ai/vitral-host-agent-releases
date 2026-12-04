@@ -1,8 +1,8 @@
 # Anexo A. Instalar Vitral Host 0.4.19 en DEV
 
-**Vitral Host 0.4.19** firmado y colector de Sesiones **CSL 0.5.23**. Usa tu propia cuenta de **Vitral DEV**, el enlace web de DEV que te entregó el equipo y la misma cuenta local para instalar, usar y retirar Vitral. Abre un navegador en ese equipo para aprobar el acceso. La cuenta de Claude Code o Codex se configura aparte en la herramienta que vayas a usar.
+**Vitral Host 0.4.19** firmado y colector de Sesiones **CSL 0.5.24**. Usa tu propia cuenta de **Vitral DEV**, el enlace web de DEV que te entregó el equipo y la misma cuenta local para instalar, usar y retirar Vitral. Abre un navegador en ese equipo para aprobar el acceso. La cuenta de Claude Code o Codex se configura aparte en la herramienta que vayas a usar.
 
-Usa **CSL 0.5.23** en todos los equipos de la prueba. Si el ensayo usa una cuenta DEV nueva, inicia sesión con esa misma cuenta en cada equipo y usa en cada uno el usuario local nuevo asignado. Prepara Codex y Claude Code con sus propios inicios de sesión en ambos equipos antes de intentar reanudar.
+Usa **CSL 0.5.24** en todos los equipos de la prueba. Si el ensayo usa una cuenta DEV nueva, inicia sesión con esa misma cuenta en cada equipo y usa en cada uno el usuario local nuevo asignado. Prepara Codex y Claude Code con sus propios inicios de sesión en ambos equipos antes de intentar reanudar.
 
 [Publicación firmada de Vitral Host 0.4.19](https://github.com/vitral-ai/vitral-host-agent-releases/releases/tag/host-agent-publish-v0.4.19)
 
@@ -169,7 +169,7 @@ host="${VITRAL_TUNNEL_HOME:-$HOME/.vitral-tunnel}/vitral-host"
 
 Ejecuta los dos comandos de gancho con el mismo usuario local que ejecutará Codex y Claude Code. Para Codex debe aparecer `Installed the trusted Vitral Codex SessionStart hook.`. Si ya usas `CODEX_HOME`, conserva ese mismo perfil al instalar el gancho y al iniciar Codex.
 
-Prepara el colector en una carpeta propia. Este bloque usa el código publicado de CSL 0.5.23 y comprueba su SHA-256 antes de extraerlo.
+Prepara el colector en una carpeta propia. Este bloque usa el código publicado de CSL 0.5.24 y comprueba su SHA-256 antes de extraerlo.
 
 ```bash
 (
@@ -178,8 +178,8 @@ Prepara el colector en una carpeta propia. Este bloque usa el código publicado 
   carpeta="$HOME/vitral-dev-manual"
   mkdir -p "$carpeta/csl" "$carpeta/collector"
   cd "$carpeta"
-  curl -fsSLo csl.tar.gz https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/851c10c30011d82a99ed38c26f216f51d2ab592c
-  printf '%s  %s\n' 4cffb3657f718af68cb913e2b77711086adb4903ba6f9666921c6a2c04da7203 csl.tar.gz |
+  curl -fsSLo csl.tar.gz https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/1039bc4445d5a2c28447bda9e1602635f6ce11bb
+  printf '%s  %s\n' 1ebf2d6b46929dd166025e779e53c22859d52527e64aca7a5075470e15206451 csl.tar.gz |
     shasum -a 256 -c -
   tar -xzf csl.tar.gz --strip-components=1 -C csl
 )
@@ -244,10 +244,10 @@ $codigo = Join-Path $carpeta 'csl'
 $estado = Join-Path $carpeta 'collector'
 $archivo = Join-Path $carpeta 'csl.tar.gz'
 New-Item -ItemType Directory -Path $codigo,$estado -Force | Out-Null
-curl.exe -fsSLo $archivo 'https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/851c10c30011d82a99ed38c26f216f51d2ab592c'
+curl.exe -fsSLo $archivo 'https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/1039bc4445d5a2c28447bda9e1602635f6ce11bb'
 if ($LASTEXITCODE -ne 0) { throw 'Falló la descarga del colector' }
 $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivo).Hash
-if ($sha -ine '4cffb3657f718af68cb913e2b77711086adb4903ba6f9666921c6a2c04da7203') {
+if ($sha -ine '1ebf2d6b46929dd166025e779e53c22859d52527e64aca7a5075470e15206451') {
     throw 'El SHA-256 del colector no coincide'
 }
 tar.exe -xzf $archivo --strip-components=1 -C $codigo
@@ -265,11 +265,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Falló el registro del colector' }
 python $csl sync --home $estado watch
 ```
 
-Para comprobar el colector manual, ejecuta desde otra terminal la misma invocación de Python con `status` en lugar de `watch` y confirma que la conversación nueva aparece en **Sesiones** de DEV. [Publicación de CSL 0.5.23](https://github.com/vitral-ai/context-session-librarian/releases/tag/v0.5.23)
+Para comprobar el colector manual, ejecuta desde otra terminal la misma invocación de Python con `status` en lugar de `watch` y confirma que la conversación nueva aparece en **Sesiones** de DEV. [Publicación de CSL 0.5.24](https://github.com/vitral-ai/context-session-librarian/releases/tag/v0.5.24)
 
 ## 3. Reanudar en otro equipo
 
-1. Instala y verifica Vitral Host **0.4.19** y el colector **CSL 0.5.23** en el origen y el destino. Comprueba
+1. Instala y verifica Vitral Host **0.4.19** y el colector **CSL 0.5.24** en el origen y el destino. Comprueba
    que ambos equipos están conectados en **DEV** con la misma cuenta. Antes de empezar, confirma con quien
    coordina el ensayo que **Reanudar en otro equipo** está habilitado para esos equipos.
 2. En la terminal del equipo de origen, inicia una conversación nueva en Codex o Claude Code. Envía un mensaje
