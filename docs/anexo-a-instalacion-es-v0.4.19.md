@@ -322,7 +322,12 @@ PYTHON
   verificar_host
   config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vitral-host.service.d"
   mkdir -p "$config"
-  printf '[Service]\nEnvironment=VITRAL_WORKSPACE_COLLECTOR=1\n' > "$config/99-vitral-workspace-collector.conf"
+  cat > "$config/99-vitral-workspace-collector.conf" <<'UNIT'
+[Service]
+Environment=VITRAL_WORKSPACE_COLLECTOR=1
+UnsetEnvironment=VITRAL_API
+ExecStartPre=/usr/bin/python3 -c 'import os,pathlib,sys; p=pathlib.Path(sys.argv[1]); sys.exit(0 if os.getenv("VITRAL_TUNNEL_HOME")==str(p) and (not os.getenv("VITRAL_API") or os.environ["VITRAL_API"].rstrip("/")=="https://api-dev.vitralai.com") and (p/"api_url").read_text().strip()=="https://api-dev.vitralai.com" else 1)' "%h/.vitral-tunnel"
+UNIT
   systemctl --user daemon-reload
   systemctl --user restart "$unit"
   verificar_host
@@ -362,6 +367,8 @@ PYTHON
   key=EnvironmentVariables:VITRAL_WORKSPACE_COLLECTOR
   /usr/libexec/PlistBuddy -c "Set :$key 1" "$plist" 2>/dev/null ||
     /usr/libexec/PlistBuddy -c "Add :$key string 1" "$plist"
+  /usr/libexec/PlistBuddy -c 'Set :EnvironmentVariables:VITRAL_API https://api-dev.vitralai.com' "$plist" 2>/dev/null ||
+    /usr/libexec/PlistBuddy -c 'Add :EnvironmentVariables:VITRAL_API string https://api-dev.vitralai.com' "$plist"
   plutil -lint "$plist"
   launchctl bootout "$domain/$label"
   launchctl bootstrap "$domain" "$plist"
@@ -394,8 +401,14 @@ Usa este bloque en una cuenta local nueva para el ensayo, sin una configuración
     })
     if ($tareas.Count -ne 1) { throw 'No se encontró una sola tarea activa de esta instalación.' }
     $tarea = $tareas[0]
-    $script = 'if ($env:VITRAL_API) {{ exit 5 }}; $env:VITRAL_WORKSPACE_COLLECTOR = "1"; & ''{0}'' service-run --state ''{1}''; exit $LASTEXITCODE' -f
-        $bin.Replace("'", "''"), $estado.Replace("'", "''")
+    $script = @'
+$ErrorActionPreference = 'Stop'
+$estado = '{1}'
+if ($env:VITRAL_API -or (Get-Content -Raw (Join-Path $estado 'api_url')).Trim() -ne 'https://api-dev.vitralai.com') {{ exit 5 }}
+$env:VITRAL_WORKSPACE_COLLECTOR = '1'
+& '{0}' service-run --state $estado
+exit $LASTEXITCODE
+'@ -f $bin.Replace("'", "''"), $estado.Replace("'", "''")
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     $accion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $estado `
         -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
@@ -420,6 +433,8 @@ Usa este bloque en una cuenta local nueva para el ensayo, sin una configuración
     }
 }
 ```
+
+Los bloques también comprueban la API al arrancar. Si el Host deja de iniciar después de otro cambio en su servicio o su inscripción, revisa la configuración de DEV antes de repetir el ensayo.
 
 En Windows, si el Host aún está iniciándose al mostrar la versión, vuelve a consultar `version --running` cuando el equipo se conecte. Antes de reinstalar el Host en Windows, ejecuta `& $hostExe stop` para detener la tarea modificada.
 
