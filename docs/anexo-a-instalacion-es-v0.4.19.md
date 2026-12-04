@@ -287,6 +287,87 @@ Para comprobar el colector manual, ejecuta desde otra terminal la misma invocaci
    **Sesiones → Reanudar** y elige el equipo anterior. Haz la prueba con Codex y con Claude Code en
    conversaciones separadas.
 
+
+### Activar la copia de archivos en Vitral Host 0.4.19
+
+En cada equipo independiente del ensayo, entra con la misma cuenta local que instaló Vitral. Termina los agentes abiertos antes de reiniciar el Host. Elige **un** bloque según el sistema del equipo. El bloque activa `VITRAL_WORKSPACE_COLLECTOR=1` para el servicio de ese usuario. Usa solo equipos de prueba inscritos en DEV y una carpeta de trabajo de prueba.
+
+#### Linux con systemd de usuario
+
+```bash
+(
+  set -eu
+  state="$HOME/.vitral-tunnel"
+  test "$(cat "$state/api_url")" = https://api-dev.vitralai.com
+  systemctl --user is-active --quiet vitral-host.service
+  config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vitral-host.service.d"
+  mkdir -p "$config"
+  printf '[Service]\nEnvironment=VITRAL_WORKSPACE_COLLECTOR=1\n' > "$config/99-vitral-workspace-collector.conf"
+  systemctl --user daemon-reload
+  systemctl --user restart vitral-host.service
+  pid=$(systemctl --user show -p MainPID --value vitral-host.service)
+  grep -zFxq VITRAL_WORKSPACE_COLLECTOR=1 "/proc/$pid/environ"
+  printf 'Copia de archivos activada en el Host DEV\n'
+)
+```
+
+#### macOS con el LaunchAgent del usuario
+
+```bash
+(
+  set -eu
+  domain="gui/$(id -u)"
+  label=ai.vitral.host
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  test "$(cat "$HOME/.vitral-tunnel/api_url")" = https://api-dev.vitralai.com
+  launchctl print "$domain/$label" >/dev/null 2>&1 || domain="user/$(id -u)"
+  launchctl print "$domain/$label" >/dev/null
+  cp -p -n "$plist" "$plist.pre-workspace"
+  key=EnvironmentVariables:VITRAL_WORKSPACE_COLLECTOR
+  /usr/libexec/PlistBuddy -c "Set :$key 1" "$plist" 2>/dev/null ||
+    /usr/libexec/PlistBuddy -c "Add :$key string 1" "$plist"
+  plutil -lint "$plist"
+  launchctl bootout "$domain/$label"
+  launchctl bootstrap "$domain" "$plist"
+  launchctl print "$domain/$label" | grep -F 'VITRAL_WORKSPACE_COLLECTOR => 1'
+)
+```
+
+#### Windows 11 con la tarea del usuario
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $estado = Join-Path $env:USERPROFILE '.vitral-tunnel'
+    $bin = Join-Path $estado 'vitral-host.exe'
+    if ((Get-Content -Raw (Join-Path $estado 'api_url')).Trim() -ne 'https://api-dev.vitralai.com') {
+        throw 'Este Host debe estar inscrito en DEV.'
+    }
+    $argumentos = 'service-run --state "' + $estado + '"'
+    $tareas = @(Get-ScheduledTask -TaskPath '\' -TaskName 'Vitral Host *' | Where-Object {
+        @($_.Actions).Count -eq 1 -and $_.Actions[0].Execute -eq $bin -and
+        $_.Actions[0].Arguments -ceq $argumentos -and $_.State -eq 'Running'
+    })
+    if ($tareas.Count -ne 1) { throw 'No se encontró una sola tarea activa de esta instalación.' }
+    $tarea = $tareas[0]
+    $script = '$env:VITRAL_WORKSPACE_COLLECTOR = "1"; & ''{0}'' service-run --state ''{1}''; exit $LASTEXITCODE' -f
+        $bin.Replace("'", "''"), $estado.Replace("'", "''")
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $accion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $estado `
+        -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
+    Stop-ScheduledTask -InputObject $tarea
+    Set-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath -Action $accion | Out-Null
+    Start-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
+    $guardada = Get-ScheduledTask -TaskName $tarea.TaskName -TaskPath $tarea.TaskPath
+    if ($guardada.Actions.Arguments -cne $accion.Arguments) { throw 'La tarea no guardó el ajuste.' }
+    & $bin version --running
+}
+```
+
+En Windows, si el Host aún está iniciándose al mostrar la versión, vuelve a consultar `version --running` cuando el equipo se conecte. Antes de reinstalar el Host en Windows, ejecuta `& $hostExe stop` para detener la tarea modificada.
+
+Antes de probar la transferencia, abre una conversación nueva en una carpeta de prueba con un archivo pequeño. Comprueba en **Sesiones → Detalles** que el espacio de trabajo se guardó. En el equipo de destino, verifica el archivo restaurado antes de enviar el siguiente mensaje.
+
 ## 4. Retirar Vitral al terminar
 
 Primero cierra las terminales de prueba. Aplica estos pasos solo a los servicios y archivos que instalaste para esta prueba. Si quieres retirar también la autorización en DEV, localiza **tu** equipo por el identificador de `status` y revoca ese equipo en la web de DEV. Retirar la instalación local no borra las conversaciones que ya aparecen en Sesiones.
