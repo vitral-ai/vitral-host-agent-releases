@@ -118,6 +118,15 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
         self.assertTrue((source / "csl_sync.py").is_file())
         self.assertTrue((self.root / "host-state" / "tmux" / "bin" / "tmux").is_file())
 
+    def test_rerun_selects_update_for_existing_guided_host(self):
+        self.install_fixture()
+        self.assertEqual(self.setup().returncode, 0)
+        self.assertNotIn('--update', (self.root / 'arguments').read_text().splitlines())
+        (self.root / 'host-state' / 'collector_setup.json').write_text('{}')
+        result = self.setup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--update', (self.root / 'arguments').read_text().splitlines())
+
     def test_stalled_dependency_resumes_from_the_partial_file(self):
         self.install_fixture()
         result = self.setup("resume")
