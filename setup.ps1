@@ -158,8 +158,12 @@ try {
         throw 'The verified CSL source is incomplete.'
     }
     $env:VITRAL_API = $Api
-    & $hostExe setup --collector-home (Join-Path $root 'collector') --collector-runtime $python `
-        --collector-source $source --registry $Registry --discovery-url $DiscoveryUrl --client-id $ClientId
+    $hostState = $env:VITRAL_TUNNEL_HOME
+    if (-not $hostState) { $hostState = Join-Path $env:USERPROFILE '.vitral-tunnel' }
+    $setupArgs = @('setup', '--collector-home', (Join-Path $root 'collector'), '--collector-runtime', $python,
+        '--collector-source', $source, '--registry', $Registry, '--discovery-url', $DiscoveryUrl, '--client-id', $ClientId)
+    if (Test-Path -LiteralPath (Join-Path $hostState 'collector_setup.json')) { $setupArgs += '--update' }
+    & $hostExe @setupArgs
     if ($LASTEXITCODE -ne 0) { throw 'Guided Vitral setup did not complete.' }
 } finally {
     $env:PATH = $oldPath

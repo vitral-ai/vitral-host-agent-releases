@@ -160,5 +160,9 @@ fi
     fail "The existing Vitral tmux cannot run."
 
 export VITRAL_API="$api" VITRAL_TUNNEL_HOME="$host_state"
-"$host" setup --collector-home "$collector_state" --collector-runtime "$python" --collector-source "$source_dir" \
-    --registry "$registry" --discovery-url "$discovery" --client-id "$client_id"
+setup_args=(--collector-home "$collector_state" --collector-runtime "$python" --collector-source "$source_dir"
+    --registry "$registry" --discovery-url "$discovery" --client-id "$client_id")
+if [[ -e "$host_state/collector_setup.json" ]]; then
+    setup_args+=(--update)
+fi
+"$host" setup "${setup_args[@]}"
