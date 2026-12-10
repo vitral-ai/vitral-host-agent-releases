@@ -11,8 +11,7 @@ For Codex, add this command to both a `SessionStart` and a `SessionEnd` hook gro
 and verify that its command points to your installed Vitral Host before
 approving. Approve the separate `SessionEnd` entry for the same installed
 command. Vitral Host 0.4.22 uses it to verify a same-machine Resume that ends
-before a first turn. If guided hook installation is unavailable, including
-on Windows, add and approve the two entries yourself. On Codex versions offering a shared daemon, launch
+before a first turn. If guided hook installation is unavailable, such as for a custom Windows shell, add and approve the two entries yourself. Replace the example command with the absolute path to the installed Host. On Codex versions offering a shared daemon, launch
 `vitral-host run -- codex --no-daemon` so the hook runs in the keeper's
 environment.
 
