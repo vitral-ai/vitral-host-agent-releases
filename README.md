@@ -7,7 +7,7 @@ your PATH. All downloads are public.
 ## Linux and macOS
 
 ```bash
-tag=host-agent-publish-v0.4.22
+tag=host-agent-publish-v0.4.23
 curl -fsSLo install.sh "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.sh"
 bash install.sh --tag "$tag"
 "$HOME/.local/bin/vitral-host" version
@@ -19,7 +19,7 @@ bash install.sh --tag "$tag"
 Run these commands as the user who will run the host, from PowerShell:
 
 ```powershell
-$tag = 'host-agent-publish-v0.4.22'
+$tag = 'host-agent-publish-v0.4.23'
 curl.exe -fsSLo install.ps1 "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.ps1"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Tag $tag
 $hostExe = Join-Path $env:LOCALAPPDATA 'Vitral\bin\vitral-host.exe'
@@ -54,9 +54,9 @@ separate operator decision. See the [draft signing procedure](docs/client-draft-
 
 Para DEV, sigue el [anexo de instalación en español para Vitral Host 0.4.19](docs/anexo-a-instalacion-es-v0.4.19.md) desde la etiqueta publicada de esa versión.
 
-Run the guided scripts from a verified checkout of [v0.4.22 bootstrap commit `ea74a579`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/ea74a57946d0d3490960fec15dda31dbecd903d7).
+Run the guided scripts from a verified checkout of [v0.4.23 bootstrap commit `69ac1368`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/69ac13687de715669c2535cc28995e9028258d8e).
 Keep the scripts, installer, and dependency pins together from that checkout.
-Use the matching signed Host tag `host-agent-publish-v0.4.22` shown above.
+Use the matching signed Host tag `host-agent-publish-v0.4.23` shown above.
 Your Vitral administrator supplies the four deployment values.
 
 ```bash
