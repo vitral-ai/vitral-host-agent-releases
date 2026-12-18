@@ -87,6 +87,7 @@ El comando aplica la directiva de ejecución solo al proceso que ejecuta el inst
 Complete la aprobación del host y el inicio de sesión del colector cuando
 el asistente se lo indique. Elija solo conversaciones nuevas, las últimas N,
 todas o las de una carpeta. Solo las nuevas es la opción predeterminada.
-Al finalizar, use `vitral-host doctor` para comprobar la conexión y el
-colector. Los enlaces exactos a Codex y Claude Code son opcionales y se
+Al finalizar, compruebe la conexión y el colector. En Linux o macOS ejecute
+`~/.vitral-tunnel/vitral-host doctor`. En Windows, en PowerShell, ejecute
+`& "$HOME\.vitral-tunnel\vitral-host.exe" doctor`. Los enlaces exactos a Codex y Claude Code son opcionales y se
 configuran con la [guía de ganchos](docs/session-hooks.md).
