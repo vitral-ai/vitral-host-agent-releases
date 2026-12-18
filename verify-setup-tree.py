@@ -17,7 +17,13 @@ def scan(root):
     for directory, subdirs, files in os.walk(root, followlinks=False, onerror=walk_error):
         for name in (*subdirs, *files):
             path = Path(directory) / name
-            info = path.lstat()
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                # A running interpreter renames its temporary bytecode files.
+                if path.parent.name == "__pycache__":
+                    continue
+                raise
             mode = info.st_mode
             if getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                 if not stat.S_ISLNK(mode):
@@ -30,8 +36,13 @@ def scan(root):
             elif stat.S_ISDIR(mode):
                 entries[key] = ("directory",)
             elif stat.S_ISREG(mode):
-                with path.open("rb") as stream:
-                    entries[key] = ("file", file_digest(stream, "sha256").hexdigest())
+                try:
+                    with path.open("rb") as stream:
+                        entries[key] = ("file", file_digest(stream, "sha256").hexdigest())
+                except FileNotFoundError:
+                    if path.parent.name == "__pycache__":
+                        continue
+                    raise
             else:
                 raise ValueError("unexpected file type")
     return entries
@@ -47,6 +58,15 @@ def source_bytecode(path, entry, expected):
     return expected.get(source, (None,))[0] == "file"
 
 
+def cached_bytecode(path, entry, expected):
+    # Python owns every regular file in a __pycache__ directory of verified
+    # source, including its temporary files while a collector is running.
+    if path.parent.name != "__pycache__" or entry[0] != "file":
+        return False
+    parent = path.parent.parent
+    return expected.get(parent, ("directory",) if str(parent) == "." else None) == ("directory",)
+
+
 def verify(reference, retained):
     expected, actual = scan(reference), scan(retained)
     for path, entry in expected.items():
@@ -55,7 +75,7 @@ def verify(reference, retained):
 
     bytecode, directories = [], []
     for path, entry in actual.items():
-        if source_bytecode(path, entry, expected):
+        if source_bytecode(path, entry, expected) or (path not in expected and cached_bytecode(path, entry, expected)):
             bytecode.append(path)
         elif path not in expected:
             parent = expected.get(path.parent, ("directory",) if str(path.parent) == "." else None)
@@ -70,9 +90,14 @@ def verify(reference, retained):
     # Python may rewrite bytecode shipped in the archive after relocation.
     # Retain the verified source and remove its regular bytecode before reuse.
     for item in bytecode:
-        (retained / item).unlink()
+        (retained / item).unlink(missing_ok=True)
     for item in directories:
-        (retained / item).rmdir()
+        try:
+            (retained / item).rmdir()
+        except OSError:
+            # The running interpreter may have written new bytecode; an empty
+            # or regenerated cache directory beside verified source is harmless.
+            pass
 
 
 if __name__ == "__main__":

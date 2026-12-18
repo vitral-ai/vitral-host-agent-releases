@@ -183,6 +183,23 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(bytecode.exists())
 
+    def test_running_interpreter_bytecode_does_not_block_update(self):
+        self.install_fixture()
+        result = self.setup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        module, = (self.root / "data").glob("csl-*/csl_sync.py")
+        cache = module.parent / "__pycache__"
+        cache.mkdir()
+        written = [
+            cache / "csl_sync.cpython-313.pyc.140211927261904",
+            cache / "csl_helper.cpython-313.pyc",
+        ]
+        for path in written:
+            path.write_bytes(b"written by the running collector")
+        result = self.setup()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any(path.exists() for path in written))
+
     def test_extra_cached_cosign_command_is_outside_path(self):
         self.install_fixture()
         result = self.setup()
