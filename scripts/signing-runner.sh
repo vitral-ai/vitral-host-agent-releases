@@ -22,7 +22,7 @@
 #                          while this runs (dry runs only). Repeatable.
 #   --cap-minutes N        Hard time cap (default 150).
 #   --idle-minutes N       Stop after N minutes with no job (default 20).
-#   --location L           Azure region (default eastus2).
+#   --location L           Azure region (default centralus).
 #   --size S               VM size (default Standard_E4s_v3).
 #
 # Tokens (JIT runner configs) only touch 0600 files in a private temp dir that
@@ -34,7 +34,7 @@ GROUP_NAME=vitral-lane-sign
 LABEL=vitral-lane-sign
 CAP_MIN=150
 IDLE_MIN=20
-LOCATION=eastus2
+LOCATION=centralus
 SIZE=Standard_E4s_v3
 RUNNER_VERSION=2.339.1
 TAGS=()
