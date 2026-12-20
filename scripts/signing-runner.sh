@@ -115,7 +115,8 @@ wanted_entries() {
   local t
   for t in "${TAGS[@]}"; do
     case "$t" in
-      host-agent-publish-v*) echo "$ORG/vitral-host-agent-releases/.github/workflows/sign-host-release.yml@refs/tags/$t" ;;
+      host-agent-publish-v*) echo "$ORG/vitralai/.github/workflows/lean-terminal-release.yml@refs/tags/$t"
+                             echo "$ORG/vitral-host-agent-releases/.github/workflows/sign-host-release.yml@refs/tags/$t" ;;
       host-agent-v*) echo "$ORG/vitralai/.github/workflows/host-agent-release.yml@refs/tags/$t" ;;
       *) echo "unsupported tag $t" >&2 ;;
     esac
