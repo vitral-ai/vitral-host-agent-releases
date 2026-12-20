@@ -92,6 +92,7 @@ WORK=$(mktemp -d); chmod 700 "$WORK"; umask 077
 GID=$(gh api "orgs/$ORG/actions/runner-groups" -q ".runner_groups[] | select(.name==\"$GROUP_NAME\") | .id")
 [ -n "$GID" ] || { echo "runner group $GROUP_NAME not found (needs admin:org)" >&2; exit 1; }
 gh api "orgs/$ORG/actions/runner-groups/$GID" -q '.selected_workflows[]' > "$WORK/base-workflows"
+if [ "$GROUP_NAME" != vitral-lane-rtc ] && [ ! -s "$WORK/base-workflows" ]; then echo "group $GROUP_NAME has an empty workflow allow-list; refusing (would leave it empty)" >&2; exit 1; fi
 ADDED=()
 
 set_workflows() {  # base + added entries
@@ -99,6 +100,7 @@ set_workflows() {  # base + added entries
   local args=()
   while read -r w; do [ -n "$w" ] && args+=(-f "selected_workflows[]=$w"); done < "$WORK/base-workflows"
   for w in "${ADDED[@]}"; do args+=(-f "selected_workflows[]=$w"); done
+  [ ${#args[@]} -gt 0 ] || { echo "refusing to write an empty allow-list" >&2; return 1; }
   gh api -X PATCH "orgs/$ORG/actions/runner-groups/$GID" -F restricted_to_workflows=true "${args[@]}" >/dev/null
 }
 
