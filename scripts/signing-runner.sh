@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# On-demand, single-use signing runner for host-agent releases.
+# On-demand, single-use runners for host-agent releases (vitral-lane-sign) and
+# for staging deploy / verification runs (vitral-lane-deploy).
 #
 # Creates a brand-new Azure VM from the stock Ubuntu 24.04 image, registers
 # just-in-time (single-job, ephemeral) runners on it in the restricted
@@ -12,8 +13,12 @@
 #
 # Usage (release owner, from any machine with gh (admin:org) and az logged in):
 #   scripts/signing-runner.sh --tag host-agent-v0.4.41 --tag host-agent-publish-v0.4.41
+# Staging deploy / verification (workflows already allow-listed in the group):
+#   scripts/signing-runner.sh --group vitral-lane-deploy
 #
 # Options:
+#   --group G              Runner group and label: vitral-lane-sign (default) or
+#                          vitral-lane-deploy.
 #   --tag TAG              Release tag whose workflow may use the group while this
 #                          runs (host-agent-v* -> vitralai host-agent-release.yml,
 #                          host-agent-publish-v* -> sign-host-release.yml). Repeatable.
@@ -42,21 +47,23 @@ EXTRA=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --group) GROUP_NAME="$2"; LABEL="$2"; shift 2 ;;
     --tag) TAGS+=("$2"); shift 2 ;;
     --allow-workflow) EXTRA+=("$2"); shift 2 ;;
     --cap-minutes) CAP_MIN="$2"; shift 2 ;;
     --idle-minutes) IDLE_MIN="$2"; shift 2 ;;
     --location) LOCATION="$2"; shift 2 ;;
     --size) SIZE="$2"; shift 2 ;;
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
-[ ${#TAGS[@]} -gt 0 ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --tag" >&2; exit 2; }
+case "$GROUP_NAME" in vitral-lane-sign|vitral-lane-deploy) ;; *) echo "unsupported group $GROUP_NAME" >&2; exit 2 ;; esac
+[ "$GROUP_NAME" != vitral-lane-sign ] || [ ${#TAGS[@]} -gt 0 ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --tag" >&2; exit 2; }
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 START=$(date +%s); DEADLINE=$((START + CAP_MIN * 60))
-RUN_ID="sign-$(date -u +%Y%m%d%H%M%S)-$RANDOM"
+RUN_ID="${GROUP_NAME#vitral-lane-}-$(date -u +%Y%m%d%H%M%S)-$RANDOM"
 RG="rg-vitral-${RUN_ID}"
 VM="vm-${RUN_ID}"
 WORK=$(mktemp -d); chmod 700 "$WORK"; umask 077
@@ -123,14 +130,15 @@ runcmd:
   - usermod -aG docker azureuser
   - mkdir -p -m 755 /etc/apt/keyrings && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list && apt-get update -qq && apt-get install -y -qq gh
   - mkdir -p /opt/hostedtoolcache && chown azureuser:azureuser /opt/hostedtoolcache
+  - curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash
   - mkdir -p /opt/r && cd /opt/r && curl -fsSL -o r.tgz https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz && tar xzf r.tgz && rm r.tgz && printf "AGENT_TOOLSDIRECTORY=/opt/hostedtoolcache\nLANG=C.UTF-8\n" > /opt/r/.env && chown -R azureuser:azureuser /opt/r
 EOF
 
 log "creating $RG / $VM ($SIZE, $LOCATION, stock Ubuntu 24.04)"
-az group create -n "$RG" -l "$LOCATION" --tags purpose=host-release-signing run="$RUN_ID" -o none
+az group create -n "$RG" -l "$LOCATION" --tags purpose="$GROUP_NAME" run="$RUN_ID" -o none
 IP=$(az vm create -g "$RG" -n "$VM" --image Ubuntu2404 --size "$SIZE" --admin-username azureuser \
       --ssh-key-values "$WORK/key.pub" --custom-data "$WORK/cloud-init.yaml" --public-ip-sku Standard \
-      --nsg-rule NONE --tags purpose=host-release-signing run="$RUN_ID" --query publicIpAddress -o tsv)
+      --nsg-rule NONE --tags purpose="$GROUP_NAME" run="$RUN_ID" --query publicIpAddress -o tsv)
 NSG=$(az network nsg list -g "$RG" --query '[0].name' -o tsv)
 az network nsg rule create -g "$RG" --nsg-name "$NSG" -n ssh-operator --priority 1000 \
   --source-address-prefixes "$MYIP/32" --destination-port-ranges 22 --access Allow --protocol Tcp -o none
