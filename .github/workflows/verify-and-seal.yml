@@ -40,7 +40,7 @@ jobs:
       github.repository == 'vitral-ai/vitral-host-agent-releases' &&
       github.ref == 'refs/heads/main' && inputs.exclusive_staging_owner
     needs: test
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, vitral-lane-sign]
     timeout-minutes: 20
     concurrency:
       group: seal-${{ inputs.tag }}
