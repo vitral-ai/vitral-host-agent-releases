@@ -15,10 +15,14 @@
 #   scripts/signing-runner.sh --tag host-agent-v0.4.41 --tag host-agent-publish-v0.4.41
 # Staging deploy / verification (workflows already allow-listed in the group):
 #   scripts/signing-runner.sh --group vitral-lane-deploy
+# Release Tooling Contracts 'contracts' job of one vitralai PR (PR code + review app key):
+#   scripts/signing-runner.sh --group vitral-lane-rtc --pr 1481
 #
 # Options:
-#   --group G              Runner group and label: vitral-lane-sign (default) or
-#                          vitral-lane-deploy.
+#   --group G              Runner group and label: vitral-lane-sign (default),
+#                          vitral-lane-deploy or vitral-lane-rtc.
+#   --pr N                 (vitral-lane-rtc) allow release_tooling_contracts.yml for
+#                          vitralai PR N's merge ref only, while this runs. Repeatable.
 #   --tag TAG              Release tag whose workflow may use the group while this
 #                          runs (host-agent-v* -> vitralai host-agent-release.yml,
 #                          host-agent-publish-v* -> sign-host-release.yml). Repeatable.
@@ -49,6 +53,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --group) GROUP_NAME="$2"; LABEL="$2"; shift 2 ;;
     --tag) TAGS+=("$2"); shift 2 ;;
+    --pr) EXTRA+=("$ORG/vitralai/.github/workflows/release_tooling_contracts.yml@refs/pull/$2/merge"); shift 2 ;;
     --allow-workflow) EXTRA+=("$2"); shift 2 ;;
     --cap-minutes) CAP_MIN="$2"; shift 2 ;;
     --idle-minutes) IDLE_MIN="$2"; shift 2 ;;
@@ -58,8 +63,9 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
-case "$GROUP_NAME" in vitral-lane-sign|vitral-lane-deploy) ;; *) echo "unsupported group $GROUP_NAME" >&2; exit 2 ;; esac
+case "$GROUP_NAME" in vitral-lane-sign|vitral-lane-deploy|vitral-lane-rtc) ;; *) echo "unsupported group $GROUP_NAME" >&2; exit 2 ;; esac
 [ "$GROUP_NAME" != vitral-lane-sign ] || [ ${#TAGS[@]} -gt 0 ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --tag" >&2; exit 2; }
+[ "$GROUP_NAME" != vitral-lane-rtc ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --pr" >&2; exit 2; }
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 START=$(date +%s); DEADLINE=$((START + CAP_MIN * 60))
