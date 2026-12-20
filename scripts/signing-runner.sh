@@ -125,7 +125,7 @@ ssh-keygen -q -t ed25519 -N '' -f "$WORK/key"
 cat > "$WORK/cloud-init.yaml" <<EOF
 #cloud-config
 package_update: true
-packages: [git, jq, curl, unzip, zip, build-essential, python3-venv, python-is-python3, docker.io]
+packages: [git, jq, curl, unzip, zip, build-essential, python3-venv, python-is-python3, docker.io, docker-buildx]
 runcmd:
   - usermod -aG docker azureuser
   - mkdir -p -m 755 /etc/apt/keyrings && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list && apt-get update -qq && apt-get install -y -qq gh
