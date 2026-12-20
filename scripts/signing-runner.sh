@@ -21,14 +21,18 @@
 # Options:
 #   --group G              Runner group and label: vitral-lane-sign (default),
 #                          vitral-lane-deploy or vitral-lane-rtc.
-#   --pr N                 (vitral-lane-rtc) allow release_tooling_contracts.yml for
-#                          vitralai PR N's merge ref only, while this runs. Repeatable.
+#   --repo R               (vitral-lane-rtc) repo of the following --pr (default vitralai;
+#                          also vitral_landing). Give it before --pr.
+#   --pr N                 (vitral-lane-rtc) allow release_tooling_contracts.yml at
+#                          vitralai PR N's head branch and head commit (same-repo PRs
+#                          only), while this runs. Repeatable.
 #   --tag TAG              Release tag whose workflow may use the group while this
 #                          runs (host-agent-v* -> vitralai host-agent-release.yml,
 #                          host-agent-publish-v* -> sign-host-release.yml). Repeatable.
 #                          Tags that do not exist yet are added as soon as they appear.
 #   --allow-workflow REF   Extra owner/repo/.github/workflows/file.yml@ref to allow
 #                          while this runs (dry runs only). Repeatable.
+#   --parallel N           Start N independent single-use VMs at once (batches).
 #   --cap-minutes N        Hard time cap (default 150).
 #   --idle-minutes N       Stop after N minutes with no job (default 20).
 #   --location L           Azure region (default centralus).
@@ -47,13 +51,21 @@ LOCATION=centralus
 SIZE=Standard_E4s_v3
 RUNNER_VERSION=2.339.1
 TAGS=()
+PARALLEL=1
+ORIG_ARGS=("$@")
 EXTRA=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --group) GROUP_NAME="$2"; LABEL="$2"; shift 2 ;;
+    --parallel) PARALLEL="$2"; shift 2 ;;
     --tag) TAGS+=("$2"); shift 2 ;;
-    --pr) EXTRA+=("$ORG/vitralai/.github/workflows/release_tooling_contracts.yml@refs/pull/$2/merge"); shift 2 ;;
+    --repo) PR_REPO="$2"; shift 2 ;;
+    --pr) # GitHub rejects refs/pull/* in allow-lists; use the PR's own head branch and head commit
+          _pr=$(gh api "repos/$ORG/${PR_REPO:-vitralai}/pulls/$2" -q '"\(.head.repo.full_name) \(.head.ref) \(.head.sha)"')
+          set -- "$@"; read -r _repo _ref _sha <<<"$_pr"
+          [ "$_repo" = "$ORG/${PR_REPO:-vitralai}" ] || { echo "PR $2 is from a fork; refusing" >&2; exit 2; }
+          EXTRA+=("pr:${PR_REPO:-vitralai}#$2"); shift 2 ;;
     --allow-workflow) EXTRA+=("$2"); shift 2 ;;
     --cap-minutes) CAP_MIN="$2"; shift 2 ;;
     --idle-minutes) IDLE_MIN="$2"; shift 2 ;;
@@ -65,8 +77,11 @@ while [ $# -gt 0 ]; do
 done
 case "$GROUP_NAME" in vitral-lane-sign|vitral-lane-deploy|vitral-lane-rtc) ;; *) echo "unsupported group $GROUP_NAME" >&2; exit 2 ;; esac
 [ "$GROUP_NAME" != vitral-lane-sign ] || [ ${#TAGS[@]} -gt 0 ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --tag" >&2; exit 2; }
-[ "$GROUP_NAME" != vitral-lane-rtc ] || [ ${#EXTRA[@]} -gt 0 ] || { echo "give at least one --pr" >&2; exit 2; }
 
+if [ "${PARALLEL:-1}" -gt 1 ]; then  # fan out: N independent single-use VMs, each serving queued jobs
+  rest=(); skip=0; for a in "${ORIG_ARGS[@]}"; do if [ $skip = 1 ]; then skip=0; continue; fi; [ "$a" = --parallel ] && { skip=1; continue; }; rest+=("$a"); done
+  for i in $(seq 1 "$PARALLEL"); do "$0" "${rest[@]}" > >(sed "s/^/[vm$i] /") 2>&1 & sleep 5; done; wait; exit 0
+fi
 log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 START=$(date +%s); DEADLINE=$((START + CAP_MIN * 60))
 RUN_ID="${GROUP_NAME#vitral-lane-}-$(date -u +%Y%m%d%H%M%S)-$RANDOM"
@@ -80,6 +95,7 @@ gh api "orgs/$ORG/actions/runner-groups/$GID" -q '.selected_workflows[]' > "$WOR
 ADDED=()
 
 set_workflows() {  # base + added entries
+  [ "$GROUP_NAME" = vitral-lane-rtc ] && return 0  # PR jobs can't be workflow-restricted (refs/pull/* rejected); safety = fresh single-use VM
   local args=()
   while read -r w; do [ -n "$w" ] && args+=(-f "selected_workflows[]=$w"); done < "$WORK/base-workflows"
   for w in "${ADDED[@]}"; do args+=(-f "selected_workflows[]=$w"); done
@@ -134,6 +150,7 @@ package_update: true
 packages: [git, jq, curl, unzip, zip, build-essential, python3-venv, python-is-python3, docker.io, docker-buildx]
 runcmd:
   - usermod -aG docker azureuser
+  - add-apt-repository -y ppa:git-core/ppa && apt-get install -y -qq git
   - mkdir -p -m 755 /etc/apt/keyrings && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list && apt-get update -qq && apt-get install -y -qq gh
   - mkdir -p /opt/hostedtoolcache && chown azureuser:azureuser /opt/hostedtoolcache
   - curl -fsSL https://aka.ms/InstallAzureCLIDeb | bash
