@@ -129,7 +129,10 @@ export PATH="$work/verifier:$PATH"
 host_dir="$root/$tag"
 install_args=(--tag "$tag" --bin-dir "$host_dir")
 if [[ -n $assets ]]; then install_args+=(--assets-dir "$assets"); fi
-bash "$here/install.sh" "${install_args[@]}"
+# The signed Host is only staged here; the switch happens in its setup below,
+# so this does not say "installed" (R9-17: a failed update looked finished).
+bash "$here/install.sh" "${install_args[@]}" >/dev/null
+printf 'Verified Vitral host %s; setting it up now.\n' "${tag#host-agent-publish-}"
 host="$host_dir/vitral-host"
 if ! "$host" setup --help >/dev/null 2>&1; then
     fail "This signed host release does not support guided setup."

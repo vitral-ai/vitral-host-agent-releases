@@ -143,7 +143,9 @@ try {
     $hostDir = Join-Path $root $Tag
     $install = @{Tag=$Tag; BinDir=$hostDir}
     if ($AssetsDir) { $install.AssetsDir = $AssetsDir }
-    & (Join-Path $PSScriptRoot 'install.ps1') @install
+    # Staged only; the switch happens in its setup below (R9-17).
+    & (Join-Path $PSScriptRoot 'install.ps1') @install | Out-Null
+    Write-Output "Verified Vitral host $($Tag -replace '^host-agent-publish-',''); setting it up now."
     $hostExe = Join-Path $hostDir 'vitral-host.exe'
     $probe = Start-Process -FilePath $hostExe -ArgumentList 'setup','--help' -NoNewWindow -Wait -PassThru `
         -RedirectStandardOutput (Join-Path $work 'setup.stdout') -RedirectStandardError (Join-Path $work 'setup.stderr')

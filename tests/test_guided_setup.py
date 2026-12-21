@@ -111,6 +111,9 @@ printf '%s\n' "$@" > "$VITRAL_TEST_ARGUMENTS"
         self.install_fixture()
         result = self.setup()
         self.assertEqual(result.returncode, 0, result.stderr)
+        # R9-17: the staged Host is not called installed before its setup switches to it.
+        self.assertNotIn("installed", result.stdout)
+        self.assertIn("Verified Vitral host " + TAG.removeprefix("host-agent-publish-") + "; setting it up now.", result.stdout)
         arguments = (self.root / "arguments").read_text().splitlines()
         python = Path(arguments[arguments.index("--collector-runtime") + 1])
         source = Path(arguments[arguments.index("--collector-source") + 1])
