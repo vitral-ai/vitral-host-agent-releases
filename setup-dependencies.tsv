@@ -14,4 +14,4 @@ linux-amd64	tmux	147849ff18b62a8aa3d5d8f75dd07c3f9fdfad529f932236afdec838fc1d15e
 linux-arm64	tmux	f399311b1159705e69839eaf4f6f68c8b8540dc3a8538b87c30dedb9c3c7fc23	1073173	https://github.com/tmux/tmux-builds/releases/download/v3.8/tmux-3.8-linux-arm64.tar.gz
 darwin-amd64	tmux	e7b92e51d9e9610ce80d1c477da1e6ff6a6398ea6b6b4d4ff7b19cf60f594555	760682	https://github.com/tmux/tmux-builds/releases/download/v3.8/tmux-3.8-macos-x86_64.tar.gz
 darwin-arm64	tmux	ec926bbf28ddf55d0dc7c9791d43e03e251ddab392d763f7fbb38d4b8408d051	725788	https://github.com/tmux/tmux-builds/releases/download/v3.8/tmux-3.8-macos-arm64.tar.gz
-all	csl	9de831b88d5b1bc211c3dd9cc9c78c319596df8a745c6c0452d6f7c8f2eebd48	2092685	https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/2cadf4f6b96d213440a214a9e77d264140fffd93
+all	csl	6b23abab03c484d72b59bd8998bf996993f57f3e290e6dc2fae326bbc8213799	2096774	https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/14565d9ebbcfd00ffb6862af37e2778ffe47359a
