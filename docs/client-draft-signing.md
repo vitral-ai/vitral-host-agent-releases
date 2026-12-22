@@ -39,3 +39,12 @@ test copy and check that the installer refuses to install.
 Production signing requires the explicit
 `VITRAL_PRODUCTION_SIGNING_ENABLED=true` repository setting. The first real
 publication needs separate owner approval.
+
+## Before publishing
+
+No release is published until the Windows and macOS host test scripts have
+passed on the producer SHA the release was built from, on our own machines:
+`scripts/host-os-tests/run-windows.ps1 <sha>` and `run-macos.sh <sha>` in the
+vitralai repository. Their summary lines (tests, failures, new failures) go in
+the release notes. A new failure blocks the release; a failure listed in the
+script's expected-failures file is reported but does not.
