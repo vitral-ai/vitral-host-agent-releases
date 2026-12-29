@@ -48,3 +48,9 @@ passed on the producer SHA the release was built from, on our own machines:
 vitralai repository. Their summary lines (tests, failures, new failures) go in
 the release notes. A new failure blocks the release; a failure listed in the
 script's expected-failures file is reported but does not.
+
+Before the cut, the README on the default branch names the new tag and the
+commit of this repository that the tag will target (its setup pins). The signed
+round installs and updates with the README's commands copied word for word, and
+the release notes link the README on the default branch, since the copy inside a
+tag cannot change.
