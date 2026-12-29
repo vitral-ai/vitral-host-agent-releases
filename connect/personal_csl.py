@@ -7,11 +7,11 @@ import tarfile
 import tempfile
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, build_opener
 
-SOURCE = '545dc0c2ec0ce98c9af7ca774ee7b2af2f8a5641'
-URL = ('https://github.com/vitral-ai/vitral-host-agent-releases/releases/download/csl-source-1/'
+SOURCE = 'c38af522a10106e009d2509532e6a509f43e7946'
+URL = ('https://github.com/vitral-ai/vitral-host-agent-releases/releases/download/csl-source-5/'
        'context-session-librarian-' + SOURCE + '.tar.gz')
-SHA256 = '9014ff7d769f8bf67347c5bf4c9bd468d9b10db8a9fefecbe2f83a9deca70807'
-SIZE = 1487715
+SHA256 = '1b9bd8dd691aafef54ecade18b67e3fc0939b3cdfad6fccb6a06cd040109a6ec'
+SIZE = 1772264
 COMMANDS = ('csl', 'csl-resume-action')
 
 
