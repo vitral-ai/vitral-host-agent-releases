@@ -1,5 +1,7 @@
 # Anexo A. Instalar Vitral Host 0.4.19 en DEV
 
+> **Antiguo.** Este anexo es de la versión 0.4.19 y sus comandos ya no sirven. Usa los pasos del [README](../README.md).
+
 **Vitral Host 0.4.19** firmado y colector de Sesiones **CSL 0.5.24**. Usa tu propia cuenta de **Vitral DEV**, el enlace web de DEV que te entregó el equipo y la misma cuenta local para instalar, usar y retirar Vitral. Abre un navegador en ese equipo para aprobar el acceso. La cuenta de Claude Code o Codex se configura aparte en la herramienta que vayas a usar.
 
 Usa **CSL 0.5.24** en todos los equipos de la prueba. Si el ensayo usa una cuenta DEV nueva, inicia sesión con esa misma cuenta en cada equipo y usa en cada uno el usuario local nuevo asignado. Prepara Codex y Claude Code con sus propios inicios de sesión en ambos equipos antes de intentar reanudar.
