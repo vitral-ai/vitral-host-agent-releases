@@ -57,6 +57,27 @@ Keep the scripts, installer, and dependency pins together from that checkout.
 Use the matching signed Host tag `host-agent-publish-v0.4.63` shown above.
 Your Vitral administrator supplies the four deployment values.
 
+Get that commit on Linux or macOS:
+
+```bash
+git clone https://github.com/vitral-ai/vitral-host-agent-releases.git
+cd vitral-host-agent-releases
+git checkout c08495e4f05027147261b6966595dcf9011f286e
+tag=host-agent-publish-v0.4.63
+```
+
+On Windows, where git is usually not installed, download that commit from PowerShell:
+
+```powershell
+$commit = 'c08495e4f05027147261b6966595dcf9011f286e'
+curl.exe -fsSLo setup.zip "https://github.com/vitral-ai/vitral-host-agent-releases/archive/$commit.zip"
+tar.exe -xf setup.zip
+cd "vitral-host-agent-releases-$commit"
+$tag = 'host-agent-publish-v0.4.63'
+```
+
+Then set the four values and run the script for your system:
+
 ```bash
 ./setup.sh --tag "$tag" --api "$api" --registry "$registry" \
   --discovery-url "$discovery" --client-id "$client_id"
@@ -71,6 +92,19 @@ Sigstore release installer for the host executable. They install under your
 user account. Follow the host device approval and collector browser sign-in,
 then choose which sessions to upload. The Windows script continues to rely on
 the existing signed host release format.
+
+The guided setup installs the Host in `~/.vitral-tunnel`, not `~/.local/bin`.
+When it finishes, check the version and the connection:
+
+```bash
+~/.vitral-tunnel/vitral-host version
+~/.vitral-tunnel/vitral-host doctor
+```
+
+```powershell
+& "$HOME\.vitral-tunnel\vitral-host.exe" version
+& "$HOME\.vitral-tunnel\vitral-host.exe" doctor
+```
 
 To link a keeper to its exact Codex or Claude Code conversation, follow the [agent hook setup](docs/session-hooks.md).
 
