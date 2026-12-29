@@ -52,8 +52,6 @@ separate operator decision. See the [draft signing procedure](docs/client-draft-
 
 ## Guided host and Sessions setup
 
-Para DEV, sigue el [anexo de instalación en español para Vitral Host 0.4.19](docs/anexo-a-instalacion-es-v0.4.19.md) desde la etiqueta publicada de esa versión.
-
 Run the guided scripts from a verified checkout of [v0.4.63 bootstrap commit `c08495e4`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/c08495e4f05027147261b6966595dcf9011f286e).
 Keep the scripts, installer, and dependency pins together from that checkout.
 Use the matching signed Host tag `host-agent-publish-v0.4.63` shown above.
