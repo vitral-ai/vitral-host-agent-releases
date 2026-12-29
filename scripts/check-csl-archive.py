@@ -19,11 +19,12 @@ import tarfile
 
 REFUSED_PATH = re.compile(r"(^|/)shapes(/|$)")
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
-TEST_DOMAIN = re.compile(rb"(^|\.)(test|invalid|example|localhost)$|^v?\d")
+TEST_DOMAIN = re.compile(rb"(^|\.)(test|invalid|example|localhost)$|^v?\d+(\.\d+)*(-[a-z0-9-]+)?$")  # or a version
 REVIEWED_EMAILS = {b"user@auth.openai.com"}  # a test fixture's issuer address
 INTERNAL = re.compile(
     rb"\b(cl|cx)-[a-z]+\b|\b(laptop|comms)-orchestrator\b|\borch-2\b|\bfable-next\b|"
-    rb"\bthreadripper\b|\bCold1217\b|\bclv4\d[lm]\b|\bvitral-mac-2\b|\bLuis\b|\blrueda\b|"
+    rb"\bthreadripper\b|\bCold\d+\b|\bclv\d+[a-z]*\b|\bvitral-mac-\d+\b|\brehearsal-[a-z]\d+\b|\boperative\d+\b|"
+    rb"\bLuis\b|\bRueda\b|\blrueda\b|"
     rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     re.IGNORECASE,
 )
@@ -32,6 +33,8 @@ INTERNAL = re.compile(
 def files(path):
     with tarfile.open(path, "r:gz") as archive:
         for member in archive:
+            if not (member.isfile() or member.isdir()):
+                raise SystemExit(f"REFUSED: {member.name} is not a plain file or folder")
             if member.isfile():
                 name = member.name.split("/", 1)[1] if "/" in member.name else member.name
                 yield name, archive.extractfile(member).read()
