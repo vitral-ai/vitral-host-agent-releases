@@ -8,19 +8,23 @@ import tempfile
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, build_opener
 
 SOURCE = '545dc0c2ec0ce98c9af7ca774ee7b2af2f8a5641'
-URL = 'https://codeload.github.com/vitral-ai/context-session-librarian/tar.gz/' + SOURCE
+URL = ('https://github.com/vitral-ai/vitral-host-agent-releases/releases/download/csl-source-1/'
+       'context-session-librarian-' + SOURCE + '.tar.gz')
 SHA256 = '9014ff7d769f8bf67347c5bf4c9bd468d9b10db8a9fefecbe2f83a9deca70807'
 SIZE = 1487715
 COMMANDS = ('csl', 'csl-resume-action')
 
 
-class Direct(HTTPRedirectHandler):
+class SecureRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+        # GitHub serves release files from another host. The size and SHA-256 are checked after.
+        if not newurl.startswith('https://'):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def download():
-    with build_opener(HTTPSHandler(), Direct()).open(URL, timeout=40) as response:
+    with build_opener(HTTPSHandler(), SecureRedirect()).open(URL, timeout=40) as response:
         return response.read(SIZE + 1)
 
 
