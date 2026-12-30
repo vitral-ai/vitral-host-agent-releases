@@ -28,6 +28,8 @@ INTERNAL = re.compile(
     rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     re.IGNORECASE,
 )
+# CSL's synthetic test sessions: an all-zero UUID v4 that differs only in its last group.
+SYNTHETIC_ID = re.compile(rb"00000000-0000-4000-8000-[0-9a-f]{12}", re.IGNORECASE)
 
 
 def files(path):
@@ -57,7 +59,8 @@ def main():
             refused.append(f"{path}: email {', '.join(emails[:3])}")
         elif hashlib.sha256(data).digest() not in baseline:
             found = sorted({m.group(0).decode(errors="replace") for m in INTERNAL.finditer(data)
-                            if m.group(0).lower() not in named.get(path, set())})
+                            if m.group(0).lower() not in named.get(path, set())
+                            and not SYNTHETIC_ID.fullmatch(m.group(0))})
             if found:
                 refused.append(f"{path}: new, names {', '.join(found[:5])}")
     if refused:
