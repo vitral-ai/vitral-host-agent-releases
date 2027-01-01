@@ -7,7 +7,7 @@ your PATH. All downloads are public.
 ## Linux and macOS
 
 ```bash
-tag=host-agent-publish-v0.4.63
+tag=host-agent-publish-v0.4.64
 curl -fsSLo install.sh "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.sh"
 bash install.sh --tag "$tag"
 "$HOME/.local/bin/vitral-host" version
@@ -19,7 +19,7 @@ bash install.sh --tag "$tag"
 Run these commands as the user who will run the host, from PowerShell:
 
 ```powershell
-$tag = 'host-agent-publish-v0.4.63'
+$tag = 'host-agent-publish-v0.4.64'
 curl.exe -fsSLo install.ps1 "https://raw.githubusercontent.com/vitral-ai/vitral-host-agent-releases/$tag/install.ps1"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Tag $tag
 $hostExe = Join-Path $env:LOCALAPPDATA 'Vitral\bin\vitral-host.exe'
@@ -52,9 +52,10 @@ separate operator decision. See the [draft signing procedure](docs/client-draft-
 
 ## Guided host and Sessions setup
 
-Run the guided scripts from a verified checkout of [v0.4.63 bootstrap commit `c08495e4`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/c08495e4f05027147261b6966595dcf9011f286e).
+Run the guided scripts from a verified checkout of [v0.4.64 bootstrap commit `a6d4e836`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/a6d4e8362949c7fc597caefcfa4b57567f3dd594).
 Keep the scripts, installer, and dependency pins together from that checkout.
-Use the matching signed Host tag `host-agent-publish-v0.4.63` shown above.
+That commit pins the session collector source `csl-source-7`. The v0.4.64 Host is built from vitralai commit `81c83a46`.
+Use the matching signed Host tag `host-agent-publish-v0.4.64` shown above.
 Your Vitral administrator supplies the four deployment values.
 
 Get that commit on Linux or macOS:
@@ -62,18 +63,18 @@ Get that commit on Linux or macOS:
 ```bash
 git clone https://github.com/vitral-ai/vitral-host-agent-releases.git
 cd vitral-host-agent-releases
-git checkout c08495e4f05027147261b6966595dcf9011f286e
-tag=host-agent-publish-v0.4.63
+git checkout a6d4e8362949c7fc597caefcfa4b57567f3dd594
+tag=host-agent-publish-v0.4.64
 ```
 
 On Windows, where git is usually not installed, download that commit from PowerShell:
 
 ```powershell
-$commit = 'c08495e4f05027147261b6966595dcf9011f286e'
+$commit = 'a6d4e8362949c7fc597caefcfa4b57567f3dd594'
 curl.exe -fsSLo setup.zip "https://github.com/vitral-ai/vitral-host-agent-releases/archive/$commit.zip"
 tar.exe -xf setup.zip
 cd "vitral-host-agent-releases-$commit"
-$tag = 'host-agent-publish-v0.4.63'
+$tag = 'host-agent-publish-v0.4.64'
 ```
 
 Then set the four values and run the script for your system:
