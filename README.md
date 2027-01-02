@@ -52,9 +52,9 @@ separate operator decision. See the [draft signing procedure](docs/client-draft-
 
 ## Guided host and Sessions setup
 
-Run the guided scripts from a verified checkout of [v0.4.64 bootstrap commit `26605c73`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/26605c73778d2480d88b7c2ca571d0f30a7d1451).
+Run the guided scripts from a verified checkout of [v0.4.64 bootstrap commit `efe60b89`](https://github.com/vitral-ai/vitral-host-agent-releases/tree/efe60b899ff07c675f1f8f8aa0fd05e4e5e816bd).
 Keep the scripts, installer, and dependency pins together from that checkout.
-That commit pins the session collector source `csl-source-8`. The v0.4.64 Host is built from vitralai commit `2f07434e`.
+That commit pins the session collector source `csl-source-9`. The v0.4.64 Host is built from vitralai commit `7c283411`.
 Use the matching signed Host tag `host-agent-publish-v0.4.64` shown above.
 Your Vitral administrator supplies the four deployment values.
 
