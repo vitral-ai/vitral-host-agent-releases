@@ -63,14 +63,14 @@ Get that commit on Linux or macOS:
 ```bash
 git clone https://github.com/vitral-ai/vitral-host-agent-releases.git
 cd vitral-host-agent-releases
-git checkout a6d4e8362949c7fc597caefcfa4b57567f3dd594
+git checkout efe60b899ff07c675f1f8f8aa0fd05e4e5e816bd
 tag=host-agent-publish-v0.4.64
 ```
 
 On Windows, where git is usually not installed, download that commit from PowerShell:
 
 ```powershell
-$commit = 'a6d4e8362949c7fc597caefcfa4b57567f3dd594'
+$commit = 'efe60b899ff07c675f1f8f8aa0fd05e4e5e816bd'
 curl.exe -fsSLo setup.zip "https://github.com/vitral-ai/vitral-host-agent-releases/archive/$commit.zip"
 tar.exe -xf setup.zip
 cd "vitral-host-agent-releases-$commit"
